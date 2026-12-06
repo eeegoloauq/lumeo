@@ -28,6 +28,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 ; Explorer has to be told that "Open with" has a new entry.
 ChangesAssociations=yes
+CloseApplications=force
+RestartApplications=no
 OutputDir=..\dist
 OutputBaseFilename=lumeo-{#Version}-windows-x86_64-setup
 SetupIconFile=lumeo.ico
@@ -85,6 +87,32 @@ Root: HKA; Subkey: "Software\Classes\lumeo\shell\open\command"; ValueType: strin
 Filename: "{app}\bin\lumeo.exe"; Description: "{cm:LaunchProgram,Lumeo}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+// Closing the window hides Lumeo to the tray, so Restart Manager alone leaves
+// lumeo.exe holding bin\*.dll during an upgrade or uninstall. Stopping
+// lumeo.exe closes the core's stdin pipe so lumeo-core.exe exits cleanly first.
+procedure StopRunning;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM lumeo.exe', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM lumeo-core.exe', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopRunning;
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  StopRunning;
+  Result := True;
+end;
+
 // The app writes its own login entry (Settings, General); it goes with the app.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
