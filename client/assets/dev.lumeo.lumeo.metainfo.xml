@@ -40,6 +40,28 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.1.80~beta.2" date="2026-12-06" type="development">
+      <description>
+        <p>Improved</p>
+        <p xml:lang="ru">Улучшено</p>
+        <ul>
+          <li>Smoother scrolling over background trailers and episode lists.</li>
+          <li xml:lang="ru">Более плавная прокрутка при показе трейлера и в списках серий.</li>
+          <li>Smoother next-episode countdown animation.</li>
+          <li xml:lang="ru">Более плавная анимация отсчёта до следующей серии.</li>
+        </ul>
+        <p>Fixed</p>
+        <p xml:lang="ru">Исправлено</p>
+        <ul>
+          <li>Auto-advancing when skipping past the end of an episode.</li>
+          <li xml:lang="ru">Автопереход при перемотке за конец серии.</li>
+          <li>A brief freeze when leaving a page with a playing trailer.</li>
+          <li xml:lang="ru">Кратковременное подвисание при выходе со страницы с запущенным трейлером.</li>
+          <li>Loading YouTube trailers on Linux with Node.js installed.</li>
+          <li xml:lang="ru">Загрузка трейлеров с YouTube в Linux при установленном Node.js.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.80~beta.1" date="2026-11-22" type="development">
       <description>
         <p>Added</p>
