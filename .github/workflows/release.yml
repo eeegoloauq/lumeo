@@ -153,17 +153,15 @@ jobs:
         with:
           mode: subject
           output: ${{ runner.temp }}/subject.md
-      - name: notes from the tag message and the AppStream file
-        env:
-          TAG: ${{ github.ref_name }}
-          SUBJECT: ${{ steps.headline.outputs.path }}
-        run: |
-          { cat "$SUBJECT"; echo
-            packaging/release-notes.py markdown "${TAG#v}"; } > "$RUNNER_TEMP/notes.md"
+      - id: notes
+        uses: eeegoloauq/.github/actions/appstream-notes@main
+        with:
+          metainfo: client/assets/dev.lumeo.lumeo.metainfo.xml
+          headline-file: ${{ steps.headline.outputs.path }}
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
-          body_path: ${{ runner.temp }}/notes.md
+          body_path: ${{ steps.notes.outputs.path }}
           generate_release_notes: true
           # A beta (v0.1.79-beta.1) is a pre-release: downloadable, but not the
           # latest, which is the only release the app's update check sees.
