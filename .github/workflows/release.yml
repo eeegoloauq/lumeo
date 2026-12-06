@@ -44,13 +44,10 @@ jobs:
       # SDL3, built in by build-dist.sh, finds a gamepad through udev.
       - name: build dependencies
         timeout-minutes: 10
-        run: |
-          # A stalled mirror connection is dropped and tried again rather
-          # than left to hang the job.
-          echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' |
-            sudo tee /etc/apt/apt.conf.d/99lumeo-retries >/dev/null
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build pkg-config \
+        uses: eeegoloauq/.github/actions/apt-install@main
+        with:
+          packages: >-
+            cmake ninja-build pkg-config
             libgl-dev libegl-dev libxkbcommon-dev libmpv-dev libudev-dev librsvg2-bin
       - name: qt
         run: echo "CMAKE_PREFIX_PATH=$(packaging/install-qt.sh)" >> "$GITHUB_ENV"
@@ -151,13 +148,17 @@ jobs:
           cd dist && sha256sum * > SHA256SUMS
       # The tag message is the headline; the items are the release's in the
       # AppStream file, and the generated commit list follows them.
+      - id: headline
+        uses: eeegoloauq/.github/actions/tag-release-notes@main
+        with:
+          mode: subject
+          output: ${{ runner.temp }}/subject.md
       - name: notes from the tag message and the AppStream file
         env:
           TAG: ${{ github.ref_name }}
+          SUBJECT: ${{ steps.headline.outputs.path }}
         run: |
-          git config --global --add safe.directory "$PWD"
-          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null || true
-          { git tag -l --format='%(contents:subject)' "$TAG"; echo
+          { cat "$SUBJECT"; echo
             packaging/release-notes.py markdown "${TAG#v}"; } > "$RUNNER_TEMP/notes.md"
       - uses: softprops/action-gh-release@v3
         with:
@@ -169,57 +170,19 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
       # A beta outlives nothing newer: the one just published replaces the
       # betas before it, and a release its own. Their tags stay in git.
-      - name: remove older betas
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          current=${TAG#v}; current=${current%%-*}
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
-              --json tagName,isPrerelease \
-              --jq '.[] | select(.isPrerelease) | .tagName' |
-          while read -r tag; do
-            # Lumeo's own: not the mirrored libmpv's (libmpv.yml).
-            case $tag in v*) ;; *) continue ;; esac
-            base=${tag#v}; base=${base%%-*}
-            [ "$tag" = "$TAG" ] && continue
-            # Only betas of this version or an older one: not a newer line's.
-            [ "$(printf '%s\n' "$base" "$current" | sort -V | tail -1)" = "$current" ] || continue
-            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
-          done
+      - uses: eeegoloauq/.github/actions/prune-prereleases@main
 
   # The tag's server image, pushed to GHCR once the release is published.
   image:
     needs: publish
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # The only job that writes a package.
+    uses: eeegoloauq/.github/.github/workflows/ghcr-publish.yml@main
+    with:
+      image: ghcr.io/${{ github.repository_owner }}/lumeo-core
+      context: core
+      dockerfile: packaging/container/Containerfile
+      cache: false
+      pass-version-arg: true
+      labels: org.opencontainers.image.licenses=MIT
     permissions:
       contents: read
       packages: write
-    env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/lumeo-core
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: push
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          version=${TAG#v}
-          # A beta (0.1.80-beta.1) moves beta; a release moves latest, as the
-          # app's update check sees only releases.
-          case "$version" in *-*) moving=beta ;; *) moving=latest ;; esac
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          # The default driver builds only the runner's own platform.
-          docker buildx create --use --name lumeo
-          docker buildx build --push --platform linux/amd64,linux/arm64 \
-            --build-arg VERSION="$version" \
-            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label org.opencontainers.image.version="$version" \
-            --label org.opencontainers.image.licenses=MIT \
-            --annotation "index:org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            -f packaging/container/Containerfile \
-            -t "$IMAGE:$version" -t "$IMAGE:$moving" core
