@@ -51,19 +51,35 @@ AbstractButton {
 
                 ProgressRing {
                     id: ring
+                    objectName: "nextRing"
                     anchors.fill: parent
+                    fraction: card.counting ? animatedFraction : card.fill
                     stroke: 3
                     color: "white"
 
-                    Binding on fraction {
-                        when: !card.counting
-                        value: card.fill
+                    property real animatedFraction: 0
+
+                    function syncSweep() {
+                        sweep.stop()
+                        if (!card.counting || !card.visible || card.countdownMs <= 0)
+                            return
+                        animatedFraction = card.fill
+                        sweep.from = card.fill
+                        sweep.duration = card.countdownMs
+                        sweep.start()
                     }
-                    NumberAnimation on fraction {
-                        from: card.fill
+
+                    NumberAnimation {
+                        id: sweep
+                        target: ring
+                        property: "animatedFraction"
                         to: 1
-                        duration: Math.max(1, card.countdownMs)
-                        running: card.counting && card.visible
+                    }
+
+                    Connections {
+                        target: card
+                        function onCountingChanged() { Qt.callLater(ring.syncSweep) }
+                        function onVisibleChanged() { Qt.callLater(ring.syncSweep) }
                     }
                 }
             }

@@ -181,6 +181,8 @@ Item {
                       10000, "the card over the held last frame")
             verify(player.playback.next.counting, "smooth countdown active")
             verify(player.playback.next.countdownMs > 0, "countdown duration reported")
+            const ring = findChild(player, "nextRing")
+            verify(ring && ring.fraction < 0.8, "ring starts unfilled and sweeps instead of snapping full")
             keyClick(Qt.Key_Right)
             tryVerify(() => player.mpv.position < 20, 5000, "on the last picture")
             verify(findChild(player, "nextCard").visible)
