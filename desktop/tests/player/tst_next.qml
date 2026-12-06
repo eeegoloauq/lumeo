@@ -177,13 +177,28 @@ Item {
             playing("d1", { state: "active" })
             player.playback.next.second = 1000
             seek(19.5)
-            tryVerify(() => player.mpv.ended && findChild(player, "nextCard").visible, 10000, "the card over the last frame")
+            tryVerify(() => player.mpv.ended && findChild(player, "nextCard").visible,
+                      10000, "the card over the held last frame")
+            verify(player.playback.next.counting, "smooth countdown active")
+            verify(player.playback.next.countdownMs > 0, "countdown duration reported")
             keyClick(Qt.Key_Right)
             tryVerify(() => player.mpv.position < 20, 5000, "on the last picture")
             verify(findChild(player, "nextCard").visible)
             verify(player.playback.next.secondsLeft >= 0, "still counting down")
             seek(10)
             tryVerify(() => !findChild(player, "nextCard").visible, 5000, "the card gone")
+        }
+
+        // Seeking past the end while paused clamps to the last frame with
+        // eof-reached=false in mpv; auto-advance still triggers.
+        function test_seekingPastTheEndWhilePausedStillAdvances() {
+            playing("e1", { state: "active" })
+            seek(17)
+            keyClick(Qt.Key_Space)
+            tryVerify(() => player.mpv.paused, 5000, "paused near the end")
+            keyClick(Qt.Key_Right)
+            tryCompare(next, "count", 1, 10000)
+            compare(next.signalArguments[0][0], "e2")
         }
 
         function test_theOpeningIsSkipped() {

@@ -45,9 +45,9 @@ bool isEnding(const QString &title) {
 
 Next::Moment span(const QString &action, double start, double end, double position,
                   bool includeEnd, bool credits = true) {
-  if (end - start <= 0 || position < start || (includeEnd ? position > end : position >= end))
+  if (end - start <= 0 || position < start || (!includeEnd && position >= end))
     return {};
-  return {action, start, end, (position - start) / (end - start), credits};
+  return {action, start, end, std::clamp((position - start) / (end - start), 0.0, 1.0), credits};
 }
 
 bool upcoming(const QVariantMap &episode) {
@@ -153,18 +153,22 @@ Next::Next(MpvItem *mpv, Core *core, Preferences *preferences, Downloads *downlo
   });
   connect(mpv, &MpvItem::hasPictureChanged, this, &Next::recompute);
   // `keep-open` holds the last frame, and eof-reached says so; a seek back
-  // clears it. Not the position: a seek forward from the end steps back to
-  // the last frame, seconds before a soundtrack that outlasts the picture.
+  // clears it. Seeking forward while paused also clears eof-reached in mpv
+  // without ever re-setting it, so a paused clear waits for seekFinished to
+  // tell whether the seek actually moved back.
   connect(mpv, &MpvItem::endedChanged, this, [this] {
     if (m_mpv->ended()) {
       onEnded();
       return;
     }
-    m_fileEnded = false;
-    m_endedAt = {};
-    m_countdown.stop();
-    recompute();
+    if (!m_mpv->paused())
+      leaveEnd();
   });
+  connect(mpv, &MpvItem::pausedChanged, this, [this] {
+    if (m_fileEnded && !m_mpv->paused() && !m_mpv->ended())
+      leaveEnd();
+  });
+  connect(mpv, &MpvItem::seekFinished, this, &Next::onSeekFinished);
   connect(downloads, &Downloads::listChanged, this, &Next::changed);
   m_countdown.setInterval(100);
   connect(&m_countdown, &QTimer::timeout, this, [this] {
@@ -187,6 +191,54 @@ void Next::readPreferences() {
   const QVariantMap current = m_preferences->current();
   m_countdownSeconds = current.value("nextCountdown", 5).toDouble();
   m_noticeSeconds = current.value("nextNotice", 0).toDouble();
+  if (m_endedAt.isValid()) {
+    if (grace() > 0 && hasNext())
+      m_countdown.start();
+    else
+      m_countdown.stop();
+  }
+  recompute();
+}
+
+bool Next::hasNext() const {
+  return !m_episode.isEmpty() && !upcoming(m_episode);
+}
+
+int Next::countdownMs() const {
+  if (!m_endedAt.isValid() || !hasNext())
+    return 0;
+  const double countdown = grace();
+  if (countdown <= 0)
+    return 0;
+  const double since = m_endedAt.msecsTo(QDateTime::currentDateTime()) / 1000.0;
+  return std::max(0, int(std::round((countdown - since) * 1000.0)));
+}
+
+void Next::leaveEnd() {
+  if (!m_fileEnded && !m_endedAt.isValid())
+    return;
+  m_fileEnded = false;
+  m_endedAt = {};
+  m_countdown.stop();
+  recompute();
+}
+
+void Next::onSeekFinished(double position) {
+  if (!m_mpv || m_mpv->ended())
+    return;
+  const double duration = m_mpv->duration();
+  if (m_fileEnded) {
+    // A forward seek from the held last frame lands on the last video frame
+    // (which can sit a few seconds before a longer audio track ends); a seek
+    // back leaves the end.
+    if (!m_mpv->paused() || (duration > 0 && position < std::min(duration, m_endedPosition) - 3.0))
+      leaveEnd();
+    return;
+  }
+  // Seeking past the end while paused clamps to the last frame with
+  // eof-reached=false; treat reaching the end as EOF so auto-advance still runs.
+  if (m_mpv->paused() && duration > 0 && position >= duration - 0.5)
+    onEnded();
 }
 
 double Next::grace() const { return m_countdownSeconds * second / 1000; }
@@ -299,7 +351,7 @@ void Next::onEnded() {
     return;
   m_endedPosition = m_mpv->position();
   m_fileEnded = true;
-  if (m_episode.isEmpty())
+  if (!hasNext())
     return;
   const Moment showing = moment(m_marks, m_mpv->position(), m_mpv->duration(), true, notice());
   m_offerStart = showing.action == "next" ? showing.start : m_endedPosition;
@@ -315,14 +367,16 @@ void Next::onEnded() {
 
 void Next::recompute() {
   QString offer;
+  bool counting = false;
   double fill = 0;
   int secondsLeft = -1;
-  const bool hasNext = !m_episode.isEmpty();
+  const bool nextAvailable = hasNext();
   if (m_mpv && m_mpv->hasPicture() && !m_advancing) {
     const double countdown = grace();
-    if (m_endedAt.isValid() && hasNext) {
+    if (m_endedAt.isValid() && nextAvailable) {
       offer = "next";
       if (countdown > 0) {
+        counting = true;
         const double since = m_endedAt.msecsTo(QDateTime::currentDateTime()) / 1000.0;
         const double played = m_endedPosition - m_offerStart;
         fill = std::clamp((played + since) / (played + countdown), 0.0, 1.0);
@@ -330,7 +384,7 @@ void Next::recompute() {
       }
     } else {
       const Moment now =
-          moment(m_marks, m_mpv->position(), m_mpv->duration(), hasNext, notice());
+          moment(m_marks, m_mpv->position(), m_mpv->duration(), nextAvailable, notice());
       offer = now.action;
       fill = now.fill;
       m_target = now.end;
@@ -340,16 +394,23 @@ void Next::recompute() {
         const double length = now.end - now.start + (now.credits ? 0 : countdown);
         fill = length > 0 ? std::clamp((m_mpv->position() - now.start) / length, 0.0, 1.0) : 0;
         if (countdown > 0 && now.credits)
-          secondsLeft = std::max(0, int(now.end - m_mpv->position()));
+          secondsLeft = std::max(0, int(std::ceil(now.end - m_mpv->position())));
       }
     }
   }
-  if (offer == m_offer && fill == m_fill && secondsLeft == m_secondsLeft)
-    return;
+  const bool offerMoved = offer != m_offer || counting != m_counting;
+  const bool fillMoved = fill != m_fill;
+  const bool secondsMoved = secondsLeft != m_secondsLeft;
   m_offer = offer;
+  m_counting = counting;
   m_fill = fill;
   m_secondsLeft = secondsLeft;
-  emit offerChanged();
+  if (offerMoved)
+    emit offerChanged();
+  if (fillMoved)
+    emit fillChanged();
+  if (secondsMoved)
+    emit secondsLeftChanged();
 }
 
 void Next::skip() {

@@ -13,6 +13,10 @@ AbstractButton {
     // A frame from its file on disk, when it has no still.
     property string frame
     property real fill
+    // Counting down on the held last frame: the ring animates smoothly to 1
+    // over countdownMs instead of stepping with the 100 ms C++ timer.
+    property bool counting: false
+    property int countdownMs: 0
     // Seconds until it starts by itself; -1 when it waits for a press.
     property int secondsLeft: -1
 
@@ -37,8 +41,8 @@ AbstractButton {
             stills: card.stills
             frame: card.frame
 
-            // Filled as it moves: with the position over the credits, about
-            // once a frame, and ten times a second on the held last frame.
+            // Over the credits the ring follows the video position directly; on
+            // the held last frame a vsync-driven animation sweeps it smoothly.
             Item {
                 anchors.centerIn: parent
                 width: 56
@@ -46,10 +50,21 @@ AbstractButton {
                 visible: card.secondsLeft >= 0
 
                 ProgressRing {
+                    id: ring
                     anchors.fill: parent
-                    fraction: card.fill
                     stroke: 3
                     color: "white"
+
+                    Binding on fraction {
+                        when: !card.counting
+                        value: card.fill
+                    }
+                    NumberAnimation on fraction {
+                        from: card.fill
+                        to: 1
+                        duration: Math.max(1, card.countdownMs)
+                        running: card.counting && card.visible
+                    }
                 }
             }
 

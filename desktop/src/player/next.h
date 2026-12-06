@@ -31,12 +31,17 @@ class Next : public QObject {
   // What is offered over the picture now: "intro" or "ending" to skip, "next"
   // for the next episode's card; empty for nothing.
   Q_PROPERTY(QString offer READ offer NOTIFY offerChanged)
+  // Counting down on the held last frame (not over playing credits).
+  Q_PROPERTY(bool counting READ counting NOTIFY offerChanged)
+  // Milliseconds left in the held last frame's countdown, read when the
+  // card's ring animation starts.
+  Q_PROPERTY(int countdownMs READ countdownMs NOTIFY offerChanged)
   // How far the offer has run, 0 to 1, the held last frame's countdown
   // included.
-  Q_PROPERTY(double fill READ fill NOTIFY offerChanged)
+  Q_PROPERTY(double fill READ fill NOTIFY fillChanged)
   // Seconds until the next episode starts by itself; -1 when it waits for a
   // press.
-  Q_PROPERTY(int secondsLeft READ secondsLeft NOTIFY offerChanged)
+  Q_PROPERTY(int secondsLeft READ secondsLeft NOTIFY secondsLeftChanged)
   // Another episode is starting: the picture waits for it.
   Q_PROPERTY(bool advancing READ advancing NOTIFY changed)
   // What is starting it, for its failures.
@@ -59,6 +64,8 @@ public:
   QVariantMap download() const;
   Fetch fetch() const { return m_fetch; }
   QString offer() const { return m_offer; }
+  bool counting() const { return m_counting; }
+  int countdownMs() const;
   double fill() const { return m_fill; }
   int secondsLeft() const { return m_secondsLeft; }
   bool advancing() const { return m_advancing; }
@@ -133,6 +140,8 @@ public:
 signals:
   void changed();
   void offerChanged();
+  void fillChanged();
+  void secondsLeftChanged();
   // Its position counts as watched: the core is told before it goes.
   void watched();
   // The next download to play, in the same sitting.
@@ -143,6 +152,9 @@ private:
   void prefetch();
   void fetchNext(bool prefetch);
   void onEnded();
+  void onSeekFinished(double position);
+  void leaveEnd();
+  bool hasNext() const;
   void recompute();
   double grace() const;
   double notice() const;
@@ -168,6 +180,7 @@ private:
   SourceChoice *m_fetching = nullptr;
 
   QString m_offer;
+  bool m_counting = false;
   double m_fill = 0;
   int m_secondsLeft = -1;
   double m_target = 0;

@@ -108,8 +108,12 @@ private slots:
     QCOMPARE(moment.action, "next");
     QCOMPARE(moment.fill, 0.5);
     QVERIFY(moment.credits);
-    // On the last frame, filled; not before the credits.
+    // On the last frame (or slightly past container duration at EOF), filled;
+    // not before the credits.
     QCOMPARE(at(1400).fill, 1.0);
+    QCOMPARE(at(1400.5).action, "next");
+    QCOMPARE(at(1400.5).fill, 1.0);
+    QVERIFY(at(1400.5).credits);
     QCOMPARE(at(1299).action, "");
   }
 
