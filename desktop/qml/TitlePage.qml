@@ -114,9 +114,17 @@ ShellPage {
         return last.watched && last.position === 0 && after && !upcoming(after) ? after : at ?? null
     }
 
+    readonly property var progressByKey: {
+        const map = {}
+        for (const e of about.progress.entries ?? [])
+            map[e.season + "/" + e.episode] = e
+        return map
+    }
+
     function entryOf(episode) {
-        const season = episode?.season ?? 0, number = episode?.number ?? 0
-        return (about.progress.entries ?? []).find(e => e.season === season && e.episode === number)
+        if (!episode)
+            return undefined
+        return progressByKey[(episode.season ?? 0) + "/" + (episode.number ?? 0)]
     }
 
     // The trailers in the player, as Player.trailer, [start] seconds into the
@@ -292,49 +300,85 @@ ShellPage {
                 // The trailer in place of the backdrop, muted, a moment after
                 // the page is up. Once it has ended or the page was left it
                 // stays gone: back from a film, the page is for what is next.
-                Loader {
-                    id: preview
+                Item {
+                    id: bannerPreview
                     property bool over: false
+                    property MpvItem video: null
+                    readonly property bool active: LocalSettings.trailerPreviews && page.trailerUrls.length > 0
+                                                   && page.visible && previewDue.done && !over
                     anchors.fill: parent
-                    active: LocalSettings.trailerPreviews && page.trailerUrls.length > 0 && page.visible
-                            && previewDue.done && !over
-                    onActiveChanged: if (!active && previewDue.done) over = true
 
-                    sourceComponent: MpvItem {
-                        objectName: "trailerPreview"
-                        property string url
-                        keepsLog: false
-                        opacity: hasPicture && !ended ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 600 } }
-                        // Filling the banner would leave an upright one a sliver.
-                        onAspectChanged: if (aspect > 0 && aspect < 1) setFit(0)
-                        // Scrolled to the episodes, it waits for the banner.
-                        readonly property bool away: view.contentY > banner.height / 2
-                        onAwayChanged: set("pause", away)
-                        // Faded out at its end, then gone.
-                        onOpacityChanged: if (opacity === 0 && ended) preview.over = true
-                        // One that would not open gives way to the next; one that
-                        // broke off after playing is only over.
-                        onLoadFailed: {
-                            if (hasPicture) {
-                                preview.over = true
-                                return
-                            }
-                            page.unplayable = [...page.unplayable, url]
-                            if (page.trailerUrls.length > 0)
-                                open(url = page.trailerUrls[0])
+                    function retire() {
+                        if (!video)
+                            return
+                        const old = video
+                        video = null
+                        old.retire()
+                    }
+
+                    onActiveChanged: {
+                        if (active) {
+                            if (!video)
+                                video = previewComponent.createObject(bannerPreview) as MpvItem
+                        } else {
+                            if (previewDue.done)
+                                over = true
+                            retire()
                         }
-                        Component.onCompleted: {
-                            set("mute", true)
-                            set("volume", LocalSettings.volume)
-                            // Asked no taller than it fills the banner: a muted
-                            // background starts slower and costs the network
-                            // more at 4K, for nothing it shows.
-                            const fill = Math.max(preview.width * 9 / 16, preview.height) * Screen.devicePixelRatio
-                            set("ytdl-format", MpvFacts.trailerFormat(Math.ceil(fill)))
-                            // Filling the banner as its artwork does, cut at the edges.
-                            setFit(1)
-                            open(url = page.trailerUrls[0])
+                    }
+                    Component.onDestruction: retire()
+
+                    Component {
+                        id: previewComponent
+
+                        MpvItem {
+                            objectName: "trailerPreview"
+                            property string url
+                            anchors.fill: parent
+                            preview: true
+                            keepsLog: false
+                            opacity: hasPicture && !ended ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 600 } }
+                            // Filling the banner would leave an upright one a sliver.
+                            onAspectChanged: if (aspect > 0 && aspect < 1) setFit(0)
+                            // Pause while scrolled down, flicking episodes, or minimised.
+                            readonly property bool away: view.contentY > banner.height / 2
+                                                         || strip.moving
+                                                         || !page.visible
+                                                         || page.Window.visibility === Window.Minimized
+                            onAwayChanged: set("pause", away)
+                            // Faded out at its end, then gone.
+                            onOpacityChanged: if (opacity === 0 && ended) bannerPreview.over = true
+                            // One that would not open gives way to the next; one that
+                            // broke off after playing is only over. Keep the last link
+                            // in the menu so a manual click can report why yt-dlp failed.
+                            onLoadFailed: {
+                                if (hasPicture) {
+                                    bannerPreview.over = true
+                                    return
+                                }
+                                if (page.trailerUrls.length > 1) {
+                                    page.unplayable = [...page.unplayable, url]
+                                    open(url = page.trailerUrls[0])
+                                } else {
+                                    bannerPreview.over = true
+                                }
+                            }
+                            Component.onCompleted: {
+                                if (!LocalSettings.hardwareDecoding)
+                                    set("hwdec", "no")
+                                set("mute", true)
+                                set("volume", LocalSettings.volume)
+                                // Asked no taller than it fills the banner: a muted
+                                // background starts slower and costs the network
+                                // more at 4K, for nothing it shows.
+                                const fill = Math.max(bannerPreview.width * 9 / 16, bannerPreview.height)
+                                             * Screen.devicePixelRatio
+                                set("ytdl-format", MpvFacts.trailerFormat(Math.ceil(fill)))
+                                // Filling the banner as its artwork does, cut at the edges.
+                                setFit(1)
+                                open(url = page.trailerUrls[0])
+                            }
                         }
                     }
                 }
@@ -348,7 +392,7 @@ ShellPage {
             }
             // Its sound while it plays, and the player going on from here.
             Row {
-                readonly property MpvItem trailerClip: preview.item as MpvItem
+                readonly property MpvItem trailerClip: bannerPreview.video
                 anchors { right: parent.right; bottom: parent.bottom; margins: Tokens.gutter }
                 spacing: 8
                 visible: !!trailerClip && trailerClip.hasPicture && !trailerClip.ended
@@ -674,7 +718,7 @@ ShellPage {
                     watched: card.entry?.watched ?? false
                     bar: card.entry?.position > 0 && card.entry.duration > 0 ? card.entry.position / card.entry.duration : 0
                     markKey: page.item.id + "/" + card.modelData.season + "/" + card.modelData.number
-                    frame: EpisodeFrames.known[page.item.id + "/" + card.modelData.season + "/" + card.modelData.number] ?? ""
+                    frame: EpisodeFrames.revision >= 0 ? EpisodeFrames.of(markKey) : ""
                     // With no provider to ask, only what is on disk plays.
                     unreachable: copies.unreachable && !card.onDisk
                     ListView.onPooled: focus = false

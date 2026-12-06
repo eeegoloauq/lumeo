@@ -33,8 +33,15 @@ MenuPanel {
         return id ? "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg" : ""
     }
 
+    readonly property var watchedByKey: {
+        const map = {}
+        for (const w of playback.watching.entries ?? [])
+            map[w.season + "/" + w.episode] = w
+        return map
+    }
+
     function entry(e) {
-        return (playback.watching.entries ?? []).find(w => w.season === e.season && w.episode === e.number)
+        return watchedByKey[e.season + "/" + e.number]
     }
 
     function detail(e) {
@@ -105,6 +112,7 @@ MenuPanel {
         height: Math.min(contentHeight, panel.room - panel.head - 16)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        reuseItems: true
         model: panel.episodes
         delegate: ItemDelegate {
             id: row
@@ -134,8 +142,9 @@ MenuPanel {
                     height: 72
                     episode: row.modelData
                     stills: panel.trailers ? "show" : Preferences.current.episodeArtwork ?? "show"
-                    frame: EpisodeFrames.known[panel.itemId + "/" + row.modelData.season
-                                               + "/" + row.modelData.number] ?? ""
+                    frame: EpisodeFrames.revision >= 0
+                           ? EpisodeFrames.of(panel.itemId + "/" + row.modelData.season + "/" + row.modelData.number)
+                           : ""
                     watched: row.watched?.watched ?? false
                     bar: row.watched?.position > 0 && row.watched.duration > 0 ? row.watched.position / row.watched.duration : 0
 

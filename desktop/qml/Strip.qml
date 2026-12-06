@@ -27,6 +27,7 @@ FocusScope {
     readonly property alias contentX: list.contentX
     readonly property alias originX: list.originX
     readonly property alias contentWidth: list.contentWidth
+    readonly property bool moving: list.moving || slide.running
 
     function itemAtIndex(index) {
         return list.itemAtIndex(index)

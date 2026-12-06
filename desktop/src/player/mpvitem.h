@@ -21,6 +21,7 @@ struct MpvShared {
   mpv_handle *mpv = nullptr;
   QMutex lock;
   class MpvItem *item = nullptr;
+  bool preview = false;
   ~MpvShared();
 };
 
@@ -73,6 +74,11 @@ class MpvItem : public QQuickFramebufferObject {
   // Writes the player log, the one a report is about; set before it is
   // complete. A trailer in a title's banner leaves the film's log alone.
   Q_PROPERTY(bool keepsLog MEMBER m_keepsLog)
+  // Lightweight mode for background banner previews: smaller cache, no
+  // Anime4K/bindings/GL-screenshot control, and fewer observed properties.
+  Q_PROPERTY(bool preview MEMBER m_preview)
+  // True once mpv has no file loaded (idle-active).
+  Q_PROPERTY(bool idle READ idle NOTIFY idleChanged)
 
 public:
   explicit MpvItem(QQuickItem *parent = nullptr);
@@ -96,6 +102,7 @@ public:
   QString decoding() const { return m_decoding; }
   bool buffering() const { return m_buffering; }
   bool ended() const { return m_ended; }
+  bool idle() const { return m_idle; }
   bool hasPicture() const { return m_hasPicture; }
   double aspect() const { return m_aspect; }
   QVariantList chapters() const { return m_chapters; }
@@ -115,6 +122,9 @@ public:
 
   // Opens a file or address; [headers] go with every HTTP request mpv makes.
   Q_INVOKABLE void open(const QString &url, const QStringList &headers = {});
+  // Stops playback and destroys the item once mpv is idle, so freeing the
+  // render context never blocks the scene graph sync while a stream is active.
+  Q_INVOKABLE void retire();
   Q_INVOKABLE void command(const QStringList &args);
   Q_INVOKABLE void set(const QString &name, const QVariant &value);
   // Reads [name] without waiting on mpv; [answer] gets an invalid QVariant
@@ -170,6 +180,7 @@ signals:
   void decodingChanged();
   void bufferingChanged();
   void endedChanged();
+  void idleChanged();
   void hasPictureChanged();
   void aspectChanged();
   void chaptersChanged();
@@ -197,6 +208,7 @@ private slots:
   void drainEvents();
 
 private:
+  void ensureInitialized() const;
   void onProperty(uint64_t id, const mpv_event_property *property);
   // The height of the screen the window is on, in device pixels, as
   // user-data/lumeo/screen, which the Anime4K profiles compare a file with.
@@ -216,6 +228,7 @@ private:
   QString m_decoding;
   bool m_buffering = false;
   bool m_ended = false;
+  bool m_idle = true;
   bool m_hasPicture = false;
   double m_aspect = 0;
   QVariantList m_chapters;
@@ -247,4 +260,7 @@ private:
   QHash<uint64_t, QString> m_sets;
   uint64_t m_nextSet = 1;
   bool m_keepsLog = true;
+  bool m_preview = false;
+  bool m_retiring = false;
+  mutable bool m_initialized = false;
 };

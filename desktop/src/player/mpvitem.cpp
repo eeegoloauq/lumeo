@@ -18,6 +18,7 @@
 #include <QJSEngine>
 #include <QQuickWindow>
 #include <QThreadPool>
+#include <QTimer>
 #include <QtGui/qguiapplication_platform.h>
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
@@ -54,6 +55,7 @@ enum Observed : uint64_t {
   Decoding,
   Buffering,
   Ended,
+  Idle,
   Picture,
   Chapters,
   Chapter,
@@ -306,9 +308,13 @@ public:
     mpv_render_context_update(m_context);
     mpv_opengl_fbo target{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
     int flip = 0;
+    // Never sleep on Qt Quick's shared render thread waiting for a video
+    // frame's target timestamp: blocking here stalls UI scrolling to video FPS.
+    int block = 0;
     mpv_render_param params[] = {
         {MPV_RENDER_PARAM_OPENGL_FBO, &target},
         {MPV_RENDER_PARAM_FLIP_Y, &flip},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
     mpv_render_context_render(m_context, params);
@@ -332,13 +338,15 @@ private:
   void create() {
     mpv_opengl_init_params gl{procAddress, nullptr};
     // Screenshots in GL on this thread, not in software, which on mpv 0.41
-    // cannot read an NVDEC frame (decisions/video-output.md).
-    int advanced = 1;
+    // cannot read an NVDEC frame (decisions/video-output.md). Previews take no
+    // screenshots and skip the extra render-thread synchronization.
+    int advanced = m_shared->preview ? 0 : 1;
     std::vector<mpv_render_param> params = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl},
-        {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced},
     };
+    if (advanced)
+      params.push_back({MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced});
     // The display lets hardware decoders hand frames to GL without a copy
     // (VA-API's interop needs it; NVDEC's goes through CUDA and does not).
 #if QT_CONFIG(wayland)
@@ -366,11 +374,20 @@ private:
 
 MpvItem::MpvItem(QQuickItem *parent)
     : QQuickFramebufferObject(parent), m_shared(std::make_shared<MpvShared>()) {
+  m_shared->item = this;
+}
+
+void MpvItem::ensureInitialized() const {
+  if (m_initialized)
+    return;
+  m_initialized = true;
+  auto *self = const_cast<MpvItem *>(this);
+  m_shared->preview = m_preview;
+
   mpv_handle *mpv = mpv_create();
   if (!mpv)
     qFatal("mpv_create failed");
   m_shared->mpv = mpv;
-  m_shared->item = this;
 
   // What docs/decisions/player.md sets on top of mpv's own defaults.
   const std::pair<const char *, const char *> options[] = {
@@ -378,30 +395,38 @@ MpvItem::MpvItem(QQuickItem *parent)
       {"hwdec", "auto-safe"},
       {"hr-seek", "yes"},
       {"keep-open", "yes"},
+      // Fire update callbacks at display time instead of 50 ms early, matching
+      // MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME = 0 on the shared render thread.
+      {"video-timing-offset", "0"},
       // Direct rendering would make decoding wait on the render thread,
       // which stops while the window is minimised and the sound plays on.
       {"vd-lavc-dr", "no"},
-      {"input-default-bindings", "yes"},
+      {"input-default-bindings", m_preview ? "no" : "yes"},
       {"cache-pause-initial", "yes"},
       // The core is near and reads ahead on the torrent itself; mpv's
       // internet defaults hold 200 MiB that glibc keeps once freed.
-      {"cache-secs", "30"},
-      {"demuxer-max-bytes", "64MiB"},
-      {"demuxer-max-back-bytes", "16MiB"},
+      {"cache-secs", m_preview ? "10" : "30"},
+      {"demuxer-max-bytes", m_preview ? "16MiB" : "64MiB"},
+      {"demuxer-max-back-bytes", m_preview ? "4MiB" : "16MiB"},
       {"volume-max", "150"},
       // mpv's bar would be drawn into the picture under ours; a seek shows
       // its time, without the percentage the bar already shows.
       {"osd-bar", "no"},
+      {"osd-level", m_preview ? "0" : "1"},
       {"osd-on-seek", "msg"},
       {"osd-msg3", "${osd-sym-cc} ${time-pos}${?duration: / ${duration}}"},
   };
   for (const auto &[name, value] : options)
     mpv_set_option_string(mpv, name, value);
   verifyTls(mpv);
-  // Plain text where a streaming release's styled dialogue sits
-  // (decisions/subtitles.md).
-  mpv_set_option_string(mpv, "sub-font-size", QByteArray::number(SubtitleStyle::fontSize).constData());
-  mpv_set_option_string(mpv, "sub-margin-y", QByteArray::number(SubtitleStyle::margin).constData());
+  if (!m_preview) {
+    // Plain text where a streaming release's styled dialogue sits
+    // (decisions/subtitles.md).
+    mpv_set_option_string(mpv, "sub-font-size",
+                          QByteArray::number(SubtitleStyle::fontSize).constData());
+    mpv_set_option_string(mpv, "sub-margin-y",
+                          QByteArray::number(SubtitleStyle::margin).constData());
+  }
   // The yt-dlp this app found, not whichever mpv's search reaches first; on
   // Windows that is the bundle's, which is on no PATH. A map, so no character
   // of the path is read as list syntax.
@@ -418,17 +443,53 @@ MpvItem::MpvItem(QQuickItem *parent)
     map.format = MPV_FORMAT_NODE_MAP;
     map.u.list = &list;
     mpv_set_option(mpv, "script-opts", MPV_FORMAT_NODE, &map);
+
+    // yt-dlp only enables deno by default for YouTube EJS; on Linux distros
+    // that ship nodejs instead of deno, opt into node when deno is absent.
+    const QString appDir = QCoreApplication::applicationDirPath();
+    if (QStandardPaths::findExecutable("deno", {appDir}).isEmpty() &&
+        QStandardPaths::findExecutable("deno").isEmpty()) {
+      QString node = QStandardPaths::findExecutable("node");
+      if (node.isEmpty())
+        node = QStandardPaths::findExecutable("nodejs");
+      if (!node.isEmpty()) {
+        QByteArray runtime = "node:" + QDir::toNativeSeparators(node).toUtf8();
+        char optKey[] = "js-runtimes";
+        char *optKeys[] = {optKey};
+        mpv_node optVal{};
+        optVal.format = MPV_FORMAT_STRING;
+        optVal.u.string = runtime.data();
+        mpv_node_list optList{1, &optVal, optKeys};
+        mpv_node optMap{};
+        optMap.format = MPV_FORMAT_NODE_MAP;
+        optMap.u.list = &optList;
+        mpv_set_option(mpv, "ytdl-raw-options", MPV_FORMAT_NODE, &optMap);
+      }
+    }
   }
-  const QString profiles = anime4kProfiles();
-  if (!profiles.isEmpty())
-    mpv_set_option_string(mpv, "include", QDir::toNativeSeparators(profiles).toUtf8().constData());
+  if (!m_preview) {
+    const QString profiles = anime4kProfiles();
+    if (!profiles.isEmpty())
+      mpv_set_option_string(mpv, "include",
+                            QDir::toNativeSeparators(profiles).toUtf8().constData());
+  }
   if (mpv_initialize(mpv) < 0)
     qFatal("mpv_initialize failed");
   if (!profile.isEmpty())
-    command({"apply-profile", profile});
+    self->command({"apply-profile", profile});
   mpv_request_log_messages(mpv, "error");
 
-  const std::pair<Observed, std::pair<const char *, mpv_format>> observed[] = {
+  const std::pair<Observed, std::pair<const char *, mpv_format>> previewObserved[] = {
+      {Paused, {"pause", MPV_FORMAT_FLAG}},
+      {Position, {"time-pos", MPV_FORMAT_DOUBLE}},
+      {Muted, {"mute", MPV_FORMAT_FLAG}},
+      {Ended, {"eof-reached", MPV_FORMAT_FLAG}},
+      {Idle, {"idle-active", MPV_FORMAT_FLAG}},
+      {Picture, {"video-out-params", MPV_FORMAT_NODE}},
+      {Panscan, {"panscan", MPV_FORMAT_DOUBLE}},
+      {KeepAspect, {"keepaspect", MPV_FORMAT_FLAG}},
+  };
+  const std::pair<Observed, std::pair<const char *, mpv_format>> fullObserved[] = {
       {Paused, {"pause", MPV_FORMAT_FLAG}},
       {Seekable, {"seekable", MPV_FORMAT_FLAG}},
       {Position, {"time-pos", MPV_FORMAT_DOUBLE}},
@@ -440,6 +501,7 @@ MpvItem::MpvItem(QQuickItem *parent)
       {Decoding, {"hwdec", MPV_FORMAT_STRING}},
       {Buffering, {"paused-for-cache", MPV_FORMAT_FLAG}},
       {Ended, {"eof-reached", MPV_FORMAT_FLAG}},
+      {Idle, {"idle-active", MPV_FORMAT_FLAG}},
       {Picture, {"video-out-params", MPV_FORMAT_NODE}},
       {Chapters, {"chapter-list", MPV_FORMAT_NODE}},
       {Chapter, {"chapter", MPV_FORMAT_INT64}},
@@ -456,16 +518,24 @@ MpvItem::MpvItem(QQuickItem *parent)
       // A node: as a string, mpv writes user-data as JSON, quotes and all.
       {Anime4kChosen, {"user-data/lumeo/anime4k", MPV_FORMAT_NODE}},
   };
-  for (const auto &[id, property] : observed)
-    mpv_observe_property(mpv, id, property.first, property.second);
+  if (m_preview) {
+    for (const auto &[id, property] : previewObserved)
+      mpv_observe_property(mpv, id, property.first, property.second);
+  } else {
+    for (const auto &[id, property] : fullObserved)
+      mpv_observe_property(mpv, id, property.first, property.second);
+  }
   mpv_set_wakeup_callback(mpv, wakeup, m_shared.get());
 
-  connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow *window) {
-    if (!window)
-      return;
-    connect(window, &QWindow::screenChanged, this, &MpvItem::tellScreen, Qt::UniqueConnection);
-    tellScreen();
-  });
+  if (!m_preview) {
+    connect(self, &QQuickItem::windowChanged, self, [self](QQuickWindow *window) {
+      if (!window)
+        return;
+      connect(window, &QWindow::screenChanged, self, &MpvItem::tellScreen, Qt::UniqueConnection);
+      self->tellScreen();
+    });
+    self->tellScreen();
+  }
 }
 
 MpvItem::~MpvItem() {
@@ -474,6 +544,7 @@ MpvItem::~MpvItem() {
 }
 
 QQuickFramebufferObject::Renderer *MpvItem::createRenderer() const {
+  ensureInitialized();
   return new MpvRenderer(m_shared);
 }
 
@@ -481,6 +552,7 @@ QQuickFramebufferObject::Renderer *MpvItem::createRenderer() const {
 // report is usually about the film just closed. Two files bound the size.
 void MpvItem::componentComplete() {
   QQuickFramebufferObject::componentComplete();
+  ensureInitialized();
   if (!m_keepsLog)
     return;
   const QString log = Folders::playerLog();
@@ -492,13 +564,40 @@ void MpvItem::componentComplete() {
 }
 
 void MpvItem::open(const QString &url, const QStringList &headers) {
+  ensureInitialized();
   m_seeking = false;
   ++m_seekRevision;
   set("http-header-fields", headers);
   command({"loadfile", url});
 }
 
+void MpvItem::retire() {
+  if (m_retiring)
+    return;
+  m_retiring = true;
+  setVisible(false);
+  setOpacity(0);
+  if (!m_initialized || m_idle) {
+    deleteLater();
+    return;
+  }
+  // Detach from the leaving page so it can be destroyed immediately, then
+  // stop mpv asynchronously and delete once idle (when freeing the render
+  // context is instant).
+  if (QQuickWindow *win = window()) {
+    setParent(win);
+    setParentItem(win->contentItem());
+  }
+  command({"stop"});
+  connect(this, &MpvItem::idleChanged, this, [this] {
+    if (m_idle)
+      deleteLater();
+  });
+  QTimer::singleShot(3000, this, &QObject::deleteLater);
+}
+
 void MpvItem::command(const QStringList &args) {
+  ensureInitialized();
   std::vector<QByteArray> bytes;
   std::vector<const char *> argv;
   for (const QString &arg : args)
@@ -510,6 +609,7 @@ void MpvItem::command(const QStringList &args) {
 }
 
 void MpvItem::set(const QString &name, const QVariant &value) {
+  ensureInitialized();
   std::list<QByteArray> storage;
   std::list<std::vector<mpv_node>> lists;
   std::list<mpv_node_list> nodeLists;
@@ -521,6 +621,7 @@ void MpvItem::set(const QString &name, const QVariant &value) {
 
 void MpvItem::get(const QString &name, QObject *context,
                   std::function<void(const QVariant &)> answer) {
+  ensureInitialized();
   const uint64_t id = m_nextGet++;
   m_gets.insert(id, {context, std::move(answer)});
   mpv_get_property_async(m_shared->mpv, id, name.toUtf8().constData(), MPV_FORMAT_NODE);
@@ -763,6 +864,9 @@ void MpvItem::onProperty(uint64_t id, const mpv_event_property *property) {
     break;
   case Ended:
     update(m_ended, flag, &MpvItem::endedChanged);
+    break;
+  case Idle:
+    update(m_idle, flag, &MpvItem::idleChanged);
     break;
   case Picture: {
     const QVariantMap params = node.toMap();

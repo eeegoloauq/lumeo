@@ -22,6 +22,9 @@ class EpisodeFrames : public QObject {
   QML_SINGLETON
   // The frames taken, as file addresses by "itemId/season/episode".
   Q_PROPERTY(QVariantMap known READ known NOTIFY changed)
+  // Moves whenever a new frame is added, so delegates can look up a single
+  // entry via of(key) without converting the whole map to JS.
+  Q_PROPERTY(int revision READ revision NOTIFY changed)
 
 public:
   EpisodeFrames(Core *core, Downloads *downloads, const QString &directory,
@@ -29,6 +32,8 @@ public:
   static EpisodeFrames *create(QQmlEngine *qml, QJSEngine *);
 
   QVariantMap known() const { return m_frames; }
+  int revision() const { return m_revision; }
+  Q_INVOKABLE QString of(const QString &key) const { return m_frames.value(key).toString(); }
 
 signals:
   void changed();
@@ -44,6 +49,7 @@ private:
   QSet<QString> m_known;
   // known, kept: bindings read it for every card on every change.
   QVariantMap m_frames;
+  int m_revision = 0;
   // Taken or failed this session; a failure is not tried again until a
   // restart.
   QSet<QString> m_tried;

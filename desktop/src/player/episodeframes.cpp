@@ -70,6 +70,7 @@ void EpisodeFrames::update() {
         return;
       if (saved && QFile::rename(part, m_directory + "/" + file)) {
         add(file);
+        ++m_revision;
         emit changed();
       }
       m_grabber->deleteLater();
