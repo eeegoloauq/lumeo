@@ -174,6 +174,31 @@ jobs:
       - run: |
           set -o pipefail
           ctest --test-dir desktop/build/ci --output-on-failure --output-junit test-results.xml 2>&1 | tee windows-test-output.log
+      # Package the already-built Release client with core as a downloadable installer on CI runs
+      # (skipped when release.yml calls this workflow) so Windows builds can be tested without tags.
+      - uses: actions/setup-go@v7
+        if: github.workflow == 'ci'
+        with:
+          go-version-file: core/go.mod
+          cache: false
+      - name: installer
+        if: github.workflow == 'ci'
+        run: |
+          cmake --install desktop/build/ci --prefix dist/bundle
+          (cd core && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
+            -ldflags "-s -w -X main.version=0.0.0-${GITHUB_SHA::7}" -o "../dist/bundle/bin/lumeo-core.exe" ./cmd/lumeo)
+          mkdir -p dist/bundle/licenses
+          cp -r dist/mpv/licenses dist/bundle/licenses/mpv
+          cp -r dist/sdl/licenses dist/bundle/licenses/sdl
+          sha=${GITHUB_SHA::7}
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
+            "/DVersion=0.0.0-$sha" "/DFileVersion=0.0.0" packaging/lumeo.iss
+      - uses: actions/upload-artifact@v7
+        if: github.workflow == 'ci'
+        with:
+          name: lumeo-windows-setup
+          path: dist/*.exe
+          retention-days: 7
       # Public annotations keep failures diagnosable when downloading the
       # full Actions log requires a GitHub login.
       - name: test failure details

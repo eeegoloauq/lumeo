@@ -117,7 +117,7 @@ in git.
 ## Releases
 
 The release notes are written once, as a `<release>` in
-[`client/assets/dev.lumeo.lumeo.metainfo.xml`](client/assets/dev.lumeo.lumeo.metainfo.xml), the one file left under `client/`: every released
+[`packaging/io.github.eeegoloauq.lumeo.metainfo.xml`](packaging/io.github.eeegoloauq.lumeo.metainfo.xml), the one file left under `client/`: every released
 core reads a newer release's notes from that path. The app shows them after an update (a `<li
 xml:lang="ru">` beside each English one translates it), [`packaging/release-notes.py`](packaging/release-notes.py) makes the
 RPM `%changelog` and the GitHub release's items from them. Then push `main` and an annotated

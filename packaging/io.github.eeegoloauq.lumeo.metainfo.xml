@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>dev.lumeo.lumeo</id>
+  <id>io.github.eeegoloauq.lumeo</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Lumeo</name>
-  <summary>Find, acquire and watch films and series</summary>
+  <summary>Browse, organize and play films and series</summary>
+  <developer id="io.github.eeegoloauq">
+    <name>eeegoloauq</name>
+  </developer>
 
   <description>
     <p>
@@ -21,9 +24,13 @@
     </p>
   </description>
 
-  <launchable type="desktop-id">dev.lumeo.lumeo.desktop</launchable>
+  <launchable type="desktop-id">io.github.eeegoloauq.lumeo.desktop</launchable>
+  <provides>
+    <binary>lumeo</binary>
+  </provides>
   <url type="homepage">https://github.com/eeegoloauq/lumeo</url>
   <url type="bugtracker">https://github.com/eeegoloauq/lumeo/issues</url>
+  <url type="vcs-browser">https://github.com/eeegoloauq/lumeo</url>
 
   <categories>
     <category>AudioVideo</category>
@@ -31,11 +38,35 @@
     <category>Player</category>
   </categories>
 
+  <branding>
+    <color type="primary" scheme_preference="light">#e9e9ec</color>
+    <color type="primary" scheme_preference="dark">#141417</color>
+  </branding>
+
   <supports>
     <control>pointing</control>
     <control>keyboard</control>
     <control>gamepad</control>
   </supports>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Home view with catalogue rows and library</caption>
+      <image>https://raw.githubusercontent.com/eeegoloauq/lumeo/main/docs/screenshots/home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Film details with stream selection and subtitles</caption>
+      <image>https://raw.githubusercontent.com/eeegoloauq/lumeo/main/docs/screenshots/film.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Series page with seasons and episodes</caption>
+      <image>https://raw.githubusercontent.com/eeegoloauq/lumeo/main/docs/screenshots/series.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Video player with transport and subtitle controls</caption>
+      <image>https://raw.githubusercontent.com/eeegoloauq/lumeo/main/docs/screenshots/player.png</image>
+    </screenshot>
+  </screenshots>
 
   <content_rating type="oars-1.1"/>
 

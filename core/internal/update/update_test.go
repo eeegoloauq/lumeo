@@ -20,7 +20,7 @@ func github(t *testing.T, tag string) (*Checker, *int) {
 		switch r.URL.Path {
 		case "/repos/eeegoloauq/lumeo/releases/latest":
 			_, _ = w.Write([]byte(`{"tag_name":"` + tag + `","html_url":"https://example.org/` + tag + `"}`))
-		case "/eeegoloauq/lumeo/" + tag + "/client/assets/dev.lumeo.lumeo.metainfo.xml":
+		case "/eeegoloauq/lumeo/" + tag + "/packaging/io.github.eeegoloauq.lumeo.metainfo.xml":
 			_, _ = w.Write([]byte(notes))
 		default:
 			http.NotFound(w, r)
@@ -122,7 +122,7 @@ func TestBetasAreOfferedWhenAskedFor(t *testing.T) {
 				{"tag_name":"v0.1.70-beta.10","html_url":"u70b10"},
 				{"tag_name":"v0.1.70-beta.9","html_url":"u70b9"},
 				{"tag_name":"v0.1.71-beta.1","html_url":"draft","draft":true}]`))
-		case "/eeegoloauq/lumeo/v0.1.70-beta.10/client/assets/dev.lumeo.lumeo.metainfo.xml":
+		case "/eeegoloauq/lumeo/v0.1.70-beta.10/packaging/io.github.eeegoloauq.lumeo.metainfo.xml":
 			_, _ = w.Write([]byte(notes))
 		default:
 			http.NotFound(w, r)

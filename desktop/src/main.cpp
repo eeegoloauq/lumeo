@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
   QGuiApplication::setApplicationName("lumeo");
   QGuiApplication::setApplicationDisplayName("Lumeo");
   QGuiApplication::setApplicationVersion(LUMEO_VERSION);
-  QGuiApplication::setDesktopFileName("dev.lumeo.lumeo");
+  QGuiApplication::setDesktopFileName("io.github.eeegoloauq.lumeo");
   Instance instance(app.arguments());
   if (!instance.start())
     return 0;

@@ -40,13 +40,13 @@ for size in 16 24 32 48 64 128 256 512; do
   [ $size -le 32 ] && src=packaging/icon-small.svg
   mkdir -p "$stage/icons/hicolor/${size}x${size}/apps"
   rsvg-convert -w $size -h $size $src \
-    -o "$stage/icons/hicolor/${size}x${size}/apps/dev.lumeo.lumeo.png"
+    -o "$stage/icons/hicolor/${size}x${size}/apps/io.github.eeegoloauq.lumeo.png"
 done
 mkdir -p "$stage/icons/hicolor/scalable/apps"
-cp packaging/icon.svg "$stage/icons/hicolor/scalable/apps/dev.lumeo.lumeo.svg"
+cp packaging/icon.svg "$stage/icons/hicolor/scalable/apps/io.github.eeegoloauq.lumeo.svg"
 
-cp packaging/lumeo.sh packaging/dev.lumeo.lumeo.desktop \
-   client/assets/dev.lumeo.lumeo.metainfo.xml "$stage/"
+cp packaging/lumeo.sh packaging/io.github.eeegoloauq.lumeo.desktop \
+   packaging/io.github.eeegoloauq.lumeo.metainfo.xml "$stage/"
 cp LICENSE README.md "$stage/"
 cp -R packaging/server "$stage/server"
 

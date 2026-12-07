@@ -22,7 +22,7 @@ namespace {
 
 Background *made = nullptr;
 
-constexpr char appId[] = "dev.lumeo.lumeo";
+constexpr char appId[] = "io.github.eeegoloauq.lumeo";
 
 #ifdef Q_OS_LINUX
 constexpr char notifications[] = "org.freedesktop.Notifications";

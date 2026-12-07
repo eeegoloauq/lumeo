@@ -67,7 +67,7 @@ jobs:
     container: fedora:44
     steps:
       - uses: actions/checkout@v7
-      - run: dnf install -y rpm-build desktop-file-utils libappstream-glib tar python3
+      - run: dnf install -y rpm-build desktop-file-utils appstream tar python3
       - uses: actions/download-artifact@v8
         with:
           name: tarball
@@ -156,7 +156,7 @@ jobs:
       - id: notes
         uses: eeegoloauq/.github/actions/appstream-notes@main
         with:
-          metainfo: client/assets/dev.lumeo.lumeo.metainfo.xml
+          metainfo: packaging/io.github.eeegoloauq.lumeo.metainfo.xml
           headline-file: ${{ steps.headline.outputs.path }}
       - uses: softprops/action-gh-release@v3
         with:

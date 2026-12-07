@@ -28,9 +28,9 @@ Instance *made = nullptr;
 // One name per user's session.
 QString serverName() {
 #ifdef Q_OS_WIN
-  return "dev.lumeo.lumeo-" + qEnvironmentVariable("USERNAME");
+  return "io.github.eeegoloauq.lumeo-" + qEnvironmentVariable("USERNAME");
 #else
-  return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/dev.lumeo.lumeo";
+  return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/io.github.eeegoloauq.lumeo";
 #endif
 }
 

@@ -72,8 +72,8 @@ set_source_files_properties(${tray_icon} PROPERTIES QT_RESOURCE_ALIAS icons/lume
 
 # This version's release notes, shown after an update. The file stays at
 # client/assets/, where released cores read a newer release's notes from.
-set(metainfo ${CMAKE_CURRENT_SOURCE_DIR}/../client/assets/dev.lumeo.lumeo.metainfo.xml)
-set_source_files_properties(${metainfo} PROPERTIES QT_RESOURCE_ALIAS dev.lumeo.lumeo.metainfo.xml)
+set(metainfo ${CMAKE_CURRENT_SOURCE_DIR}/../packaging/io.github.eeegoloauq.lumeo.metainfo.xml)
+set_source_files_properties(${metainfo} PROPERTIES QT_RESOURCE_ALIAS io.github.eeegoloauq.lumeo.metainfo.xml)
 
 # Everything but main(), so the tests load the module the app does.
 qt_add_library(lumeo STATIC)

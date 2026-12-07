@@ -15,7 +15,7 @@ from pathlib import Path
 
 METAINFO = (
     Path(__file__).resolve().parent.parent
-    / "client/assets/dev.lumeo.lumeo.metainfo.xml"
+    / "packaging/io.github.eeegoloauq.lumeo.metainfo.xml"
 )
 PACKAGER = "Lumeo <67159275+eeegoloauq@users.noreply.github.com>"
 LANG = "{http://www.w3.org/XML/1998/namespace}lang"

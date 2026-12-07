@@ -19,6 +19,7 @@ AppVersion={#Version}
 ; only, so a beta gives its release's.
 VersionInfoVersion={#FileVersion}
 AppPublisher=Lumeo
+AppPublisherURL=https://github.com/eeegoloauq/lumeo
 DefaultDirName={autopf}\Lumeo
 DisableProgramGroupPage=yes
 DisableDirPage=yes
@@ -40,14 +41,6 @@ SolidCompression=yes
 
 [Tasks]
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
-
-; The Flutter client's layout before 0.1.79-beta.11, which an update over it
-; would otherwise leave beside bin\.
-[InstallDelete]
-Type: files; Name: "{app}\lumeo.exe"
-Type: files; Name: "{app}\lumeo-core.exe"
-Type: files; Name: "{app}\*.dll"
-Type: filesandordirs; Name: "{app}\data"
 
 ; What yt-dlp updating itself can leave beside its new copy.
 [UninstallDelete]

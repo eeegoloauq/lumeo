@@ -16,7 +16,7 @@ Source0:        %{name}-%{tarver}-linux-x86_64.tar.gz
 ExclusiveArch:  x86_64
 
 BuildRequires:  desktop-file-utils
-BuildRequires:  libappstream-glib
+BuildRequires:  appstream
 
 # Qt and ICU are in the bundle: rpm neither offers them to other packages nor
 # looks for them in the system. Everything else the bundle links, libmpv
@@ -69,10 +69,10 @@ install -d %{buildroot}%{_libdir}/%{name}
 cp -a bundle/. %{buildroot}%{_libdir}/%{name}/
 install -Dm755 lumeo.sh %{buildroot}%{_bindir}/%{name}
 
-install -Dm644 dev.lumeo.lumeo.desktop \
-  %{buildroot}%{_datadir}/applications/dev.lumeo.lumeo.desktop
-install -Dm644 dev.lumeo.lumeo.metainfo.xml \
-  %{buildroot}%{_metainfodir}/dev.lumeo.lumeo.metainfo.xml
+install -Dm644 io.github.eeegoloauq.lumeo.desktop \
+  %{buildroot}%{_datadir}/applications/io.github.eeegoloauq.lumeo.desktop
+install -Dm644 io.github.eeegoloauq.lumeo.metainfo.xml \
+  %{buildroot}%{_metainfodir}/io.github.eeegoloauq.lumeo.metainfo.xml
 # The icon sizes are rendered in build-dist.sh, once for every package.
 install -d %{buildroot}%{_datadir}/icons
 cp -a icons/hicolor %{buildroot}%{_datadir}/icons/
@@ -81,18 +81,18 @@ cp -a icons/hicolor %{buildroot}%{_datadir}/icons/
 # gdk-pixbuf (GNOME Shell's app grid) sniffs only the first bytes for "<svg";
 # rsvg-convert in build-dist.sh does not, so a long preamble passes the build
 # unnoticed.
-head -c 200 %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/dev.lumeo.lumeo.svg | grep -q '<svg'
-desktop-file-validate %{buildroot}%{_datadir}/applications/dev.lumeo.lumeo.desktop
-appstream-util validate-relax --nonet \
-  %{buildroot}%{_metainfodir}/dev.lumeo.lumeo.metainfo.xml
+head -c 200 %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.eeegoloauq.lumeo.svg | grep -q '<svg'
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.eeegoloauq.lumeo.desktop
+appstreamcli validate --no-net --pedantic \
+  %{buildroot}%{_metainfodir}/io.github.eeegoloauq.lumeo.metainfo.xml
 
 %files
 %license LICENSE
 %{_bindir}/%{name}
 %{_libdir}/%{name}/
-%{_datadir}/applications/dev.lumeo.lumeo.desktop
-%{_metainfodir}/dev.lumeo.lumeo.metainfo.xml
-%{_datadir}/icons/hicolor/*/apps/dev.lumeo.lumeo.*
+%{_datadir}/applications/io.github.eeegoloauq.lumeo.desktop
+%{_metainfodir}/io.github.eeegoloauq.lumeo.metainfo.xml
+%{_datadir}/icons/hicolor/*/apps/io.github.eeegoloauq.lumeo.*
 
 # Filled by build-rpm.sh from the AppStream releases (release-notes.py).
 %changelog

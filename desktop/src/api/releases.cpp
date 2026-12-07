@@ -40,7 +40,7 @@ Releases::Releases(Core *core, LocalSettings *settings, const QString &version,
 }
 
 Releases *Releases::create(QQmlEngine *qml, QJSEngine *) {
-  QFile file(":/qt/qml/Lumeo/dev.lumeo.lumeo.metainfo.xml");
+  QFile file(":/qt/qml/Lumeo/io.github.eeegoloauq.lumeo.metainfo.xml");
   file.open(QIODevice::ReadOnly);
   return new Releases(qml->singletonInstance<Core *>("Lumeo", "Core"),
                       qml->singletonInstance<LocalSettings *>("Lumeo", "LocalSettings"),
