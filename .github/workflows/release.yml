@@ -64,7 +64,7 @@ jobs:
     # Fedora's own container, because the spec's %check runs Fedora's
     # validators and a package that has never been validated is a package that
     # fails review the first time anyone looks at it.
-    container: fedora:44
+    container: fedora:46
     steps:
       - uses: actions/checkout@v7
       - run: dnf install -y rpm-build desktop-file-utils appstream tar python3
