@@ -154,7 +154,7 @@ MenuPanel {
                         text: menu.playback.shortcutsRead ? qsTrId("playerNoMpvBindings") : qsTrId("playerAskingMpv")
                     }
                     Repeater {
-                        model: menu.page === "keys" ? menu.playback.shortcuts : []
+                        model: menu.visible && menu.page === "keys" ? menu.playback.shortcuts : []
                         delegate: Row {
                             required property var modelData
                             x: 16
@@ -196,7 +196,7 @@ MenuPanel {
                             : menu.copies.listed ? qsTrId("playerNoCopiesEpisode") : qsTrId("playerLookingSources")
                     }
                     Repeater {
-                        model: menu.copies.sources
+                        model: menu.visible && menu.page === "source" ? menu.copies.sources : []
                         delegate: MenuRow {
                             required property var modelData
                             required property int index
@@ -280,7 +280,7 @@ MenuPanel {
                     width: parent.width
 
                     Repeater {
-                        model: menu.page === "chapters" ? menu.mpv.chapters : []
+                        model: menu.visible && menu.page === "chapters" ? menu.mpv.chapters : []
                         delegate: MenuRow {
                             required property var modelData
                             required property int index

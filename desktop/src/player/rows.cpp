@@ -48,18 +48,26 @@ void Rows::set(const QList<QVariantMap> &rows) {
 }
 
 // Each new row in turn: the old one with its key moved up to its place and
-// changed, or a new one put there; what is left over at the end went.
+// changed, or a run of new ones inserted together; what is left over at the end
+// went.
 void Rows::setByKey(const QList<QVariantMap> &rows) {
-  for (int i = 0; i < rows.size(); ++i) {
-    const QVariant key = rows[i].value(m_key);
-    int at = -1;
-    for (int j = i; j < m_rows.size() && at < 0; ++j)
+  auto findKey = [&](int from, const QVariant &key) {
+    for (int j = from; j < m_rows.size(); ++j)
       if (m_rows[j].value(m_key) == key)
-        at = j;
+        return j;
+    return -1;
+  };
+  for (int i = 0; i < rows.size();) {
+    int at = findKey(i, rows[i].value(m_key));
     if (at < 0) {
-      beginInsertRows({}, i, i);
-      m_rows.insert(i, rows[i]);
+      int end = i + 1;
+      while (end < rows.size() && findKey(i, rows[end].value(m_key)) < 0)
+        ++end;
+      beginInsertRows({}, i, end - 1);
+      for (int k = i; k < end; ++k)
+        m_rows.insert(k, rows[k]);
       endInsertRows();
+      i = end;
       continue;
     }
     if (at > i) {
@@ -71,6 +79,7 @@ void Rows::setByKey(const QList<QVariantMap> &rows) {
       m_rows[i] = rows[i];
       emit dataChanged(index(i), index(i));
     }
+    ++i;
   }
   if (m_rows.size() > rows.size()) {
     beginRemoveRows({}, int(rows.size()), int(m_rows.size() - 1));

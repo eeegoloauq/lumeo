@@ -32,29 +32,36 @@ MenuPanel {
         id: lists
         visible: !menu.style
         width: menu.width
-        height: visible ? Math.min(Math.max(audioColumn.implicitHeight, subtitleColumn.implicitHeight),
-                                   menu.room - 16 - (note.visible ? note.height : 0)) : 0
+        readonly property real maxHeight: Math.max(0, menu.room - 16 - (note.visible ? note.height : 0))
+        readonly property real audioNeeded: audioList.contentHeight > 40
+            ? audioList.contentHeight
+            : 40 + Math.max(1, audioList.count) * 44
+        readonly property real subtitleNeeded: subtitleList.contentHeight > 40
+            ? subtitleList.contentHeight
+            : 40 + subtitleList.count * 44
+        height: visible ? Math.min(Math.max(audioNeeded, subtitleNeeded), maxHeight) : 0
 
         RowLayout {
             anchors.fill: parent
             spacing: 0
 
-            Flickable {
+            ListView {
+                id: audioList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
-                contentHeight: audioColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
+                cacheBuffer: 200
+                model: menu.visible && !menu.style ? menu.tracks.audio : null
 
-                Column {
-                    id: audioColumn
-                    width: parent.width
+                header: Column {
+                    width: audioList.width
 
                     MenuLabel { width: parent.width; text: qsTrId("playerAudio") }
 
                     Text {
-                        visible: audioRows.count === 0
+                        visible: audioList.count === 0
                         x: 16
                         width: parent.width - 28
                         topPadding: 16
@@ -65,121 +72,111 @@ MenuPanel {
                         font.family: Tokens.fontSans
                         font.pixelSize: 14
                     }
+                }
 
-                    Repeater {
-                        id: audioRows
-                        model: menu.tracks.audio
-                        delegate: MenuRow {
-                            required property string track
-                            required label
-                            required note
-                            required current
-                            objectName: "audio-" + track
-                            width: audioColumn.width
-                            onClicked: {
-                                menu.tracks.pickAudio(track)
-                                menu.done()
-                            }
-                        }
+                delegate: MenuRow {
+                    required property string track
+                    required label
+                    required note
+                    required current
+                    objectName: "audio-" + track
+                    width: audioList.width
+                    onClicked: {
+                        menu.tracks.pickAudio(track)
+                        menu.done()
                     }
                 }
             }
 
             Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: "#30ffffff" }
 
-            Flickable {
+            ListView {
+                id: subtitleList
+                objectName: "subtitles"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
-                contentHeight: subtitleColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
+                cacheBuffer: 200
+                model: menu.visible && !menu.style ? menu.tracks.subtitles : null
 
-                Column {
-                    id: subtitleColumn
-                    objectName: "subtitles"
-                    width: parent.width
+                header: MenuLabel {
+                    width: subtitleList.width
+                    text: qsTrId("playerSubtitles")
 
-                    MenuLabel {
-                        width: parent.width
-                        text: qsTrId("playerSubtitles")
+                    IconButton {
+                        objectName: "subtitleStyle"
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        glyph: "tune"
+                        tone: "white"
+                        focusPolicy: Qt.NoFocus
+                        tip: qsTrId("playerSubtitleStyle")
+                        onClicked: menu.style = true
+                    }
+                }
 
-                        IconButton {
-                            objectName: "subtitleStyle"
-                            implicitWidth: 32
+                delegate: DelegateChooser {
+                    role: "kind"
+
+                    DelegateChoice {
+                        roleValue: "section"
+                        MenuLabel {
+                            required property string label
+                            width: subtitleList.width
                             implicitHeight: 32
-                            glyph: "tune"
-                            tone: "white"
-                            focusPolicy: Qt.NoFocus
-                            tip: qsTrId("playerSubtitleStyle")
-                            onClicked: menu.style = true
+                            text: label
                         }
                     }
 
-                    Repeater {
-                        model: menu.tracks.subtitles
-                        delegate: DelegateChooser {
-                            role: "kind"
-
-                            DelegateChoice {
-                                roleValue: "section"
-                                MenuLabel {
-                                    required property string label
-                                    width: subtitleColumn.width
-                                    implicitHeight: 32
-                                    text: label
-                                }
+                    // A language with several copies, opened in place.
+                    DelegateChoice {
+                        roleValue: "group"
+                        MenuRow {
+                            id: head
+                            required property string group
+                            required property int count
+                            required property bool open
+                            required label
+                            required current
+                            objectName: "group-" + group
+                            width: subtitleList.width
+                            detail: count
+                            onClicked: menu.tracks.expand(group)
+                            Glyph {
+                                glyph: "expand_more"
+                                rotation: head.open ? 180 : 0
+                                size: 18
+                                color: "#80ffffff"
                             }
+                        }
+                    }
 
-                            // A language with several copies, opened in place.
-                            DelegateChoice {
-                                roleValue: "group"
-                                MenuRow {
-                                    id: head
-                                    required property string group
-                                    required property int count
-                                    required property bool open
-                                    required label
-                                    required current
-                                    objectName: "group-" + group
-                                    width: subtitleColumn.width
-                                    detail: count
-                                    onClicked: menu.tracks.expand(group)
-                                    Glyph {
-                                        glyph: "expand_more"
-                                        rotation: head.open ? 180 : 0
-                                        size: 18
-                                        color: "#80ffffff"
-                                    }
-                                }
-                            }
-
-                            DelegateChoice {
-                                MenuRow {
-                                    required property string kind
-                                    required property string track
-                                    required property int found
-                                    required label
-                                    required note
-                                    required current
-                                    required indent
-                                    objectName: kind === "off" ? "subtitlesOff"
-                                        : kind === "track" ? "subtitle-" + track
-                                        : kind === "note" ? "looking"
-                                        : "found-" + found
-                                    width: subtitleColumn.width
-                                    minor: indent
-                                    enabled: kind !== "note"
-                                    onClicked: {
-                                        if (kind === "off")
-                                            menu.tracks.pickSubtitle("")
-                                        else if (kind === "track")
-                                            menu.tracks.pickSubtitle(track)
-                                        else
-                                            menu.tracks.pickFound(found)
-                                        menu.done()
-                                    }
-                                }
+                    DelegateChoice {
+                        MenuRow {
+                            required property string kind
+                            required property string track
+                            required property int found
+                            required label
+                            required note
+                            required current
+                            required indent
+                            objectName: kind === "off" ? "subtitlesOff"
+                                : kind === "track" ? "subtitle-" + track
+                                : kind === "note" ? "looking"
+                                : "found-" + found
+                            width: subtitleList.width
+                            minor: indent
+                            enabled: kind !== "note"
+                            onClicked: {
+                                if (kind === "off")
+                                    menu.tracks.pickSubtitle("")
+                                else if (kind === "track")
+                                    menu.tracks.pickSubtitle(track)
+                                else
+                                    menu.tracks.pickFound(found)
+                                menu.done()
                             }
                         }
                     }
