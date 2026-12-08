@@ -629,5 +629,56 @@ Item {
             verify(asks("PUT /api/v1/progress/tt0063350"), "the position saved first")
             compare(win.player, null)
         }
+
+        function cleanup() {
+            LocalSettings.timelinePreviews = true
+        }
+
+        // Sending loadfile before Qt Quick's render thread creates mpv's
+        // render context made vo/libmpv drop the video track, leaving sound
+        // playing over the waiting spinner and MPRIS unregistered.
+        function test_openWaitsForTheRenderContext() {
+            // Timeline previews open the stream on a second mpv of their own.
+            LocalSettings.timelinePreviews = false
+            // Unparented, the item has no window yet, so Qt Quick does not
+            // create MpvRenderer until it is attached to the scene.
+            player = createTemporaryObject(playerComponent, null,
+                                           { downloadId: "d1", name: "Nosferatu" })
+            player.playback.pollInterval = 50
+            tryVerify(() => requests().filter(r => r.startsWith("GET /api/v1/downloads/d1")).length >= 3,
+                      5000, "the core already said ready")
+            verify(player.mpv.idle, "mpv stays idle without a render context")
+            verify(!asks("GET /api/v1/downloads/d1/stream"), "loadfile held until the render context exists")
+
+            player.parent = root
+            tryVerify(() => player.mpv.hasPicture, 10000, "the picture arrives once rendered")
+            tryVerify(() => player.playback.systemMediaKeys, 5000, "MPRIS registers once there is a picture")
+            verify(!findChild(player, "waitLine").visible, "the waiting overlay clears")
+        }
+
+        // Pausing or replacing the file while the render context is still
+        // pending keeps the latest state once the context arrives.
+        function test_pauseAndSwitchWhileWaitingForTheRenderContext() {
+            LocalSettings.timelinePreviews = false
+            player = createTemporaryObject(playerComponent, null,
+                                           { downloadId: "d1", name: "Nosferatu" })
+            player.playback.pollInterval = 50
+            tryVerify(() => requests().filter(r => r.startsWith("GET /api/v1/downloads/d1")).length >= 3,
+                      5000, "the first open queued")
+            verify(player.mpv.idle, "mpv stays idle without a render context")
+            verify(!asks("GET /api/v1/downloads/d1/stream"), "loadfile held until the render context exists")
+
+            // Pause before the context exists, and switch to another URL before
+            // the first ever reaches mpv.
+            player.mpv.set("pause", true)
+            player.mpv.open(fakeCore.address + "/no-such-trailer")
+            player.mpv.open(fakeCore.address + "/trailer")
+            player.parent = root
+            tryVerify(() => player.mpv.hasPicture, 10000, "the replacement plays")
+            tryVerify(() => player.mpv.paused, 5000, "the pause held across the deferred open")
+            tryVerify(() => player.playback.systemMediaKeys, 5000, "MPRIS registers")
+            verify(!asks("GET /no-such-trailer"), "the superseded open never reached mpv")
+            verify(!asks("GET /api/v1/downloads/d1/stream"), "the first open never reached mpv")
+        }
     }
 }

@@ -17,6 +17,7 @@
 #include <QQuickOpenGLUtils>
 #include <QJSEngine>
 #include <QQuickWindow>
+#include <QThread>
 #include <QThreadPool>
 #include <QTimer>
 #include <QtGui/qguiapplication_platform.h>
@@ -290,8 +291,14 @@ public:
   // Freed before the handle: the shared state outlives this only by the
   // reference held here.
   ~MpvRenderer() override {
-    if (m_context)
+    if (m_context) {
+      {
+        QMutexLocker locker(&m_shared->lock);
+        if (m_shared->renderGeneration == m_generation)
+          m_shared->renderReady = false;
+      }
       mpv_render_context_free(m_context);
+    }
   }
 
   QOpenGLFramebufferObject *createFramebufferObject(const QSize &size) override {
@@ -336,11 +343,20 @@ private:
   }
 
   void create() {
+    mpv_handle *mpv = nullptr;
+    bool preview = false;
+    {
+      QMutexLocker locker(&m_shared->lock);
+      mpv = m_shared->mpv;
+      preview = m_shared->preview;
+    }
+    if (!mpv)
+      return;
     mpv_opengl_init_params gl{procAddress, nullptr};
     // Screenshots in GL on this thread, not in software, which on mpv 0.41
     // cannot read an NVDEC frame (decisions/video-output.md). Previews take no
     // screenshots and skip the extra render-thread synchronization.
-    int advanced = m_shared->preview ? 0 : 1;
+    int advanced = preview ? 0 : 1;
     std::vector<mpv_render_param> params = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
         {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl},
@@ -358,16 +374,26 @@ private:
       params.push_back({MPV_RENDER_PARAM_X11_DISPLAY, x11->display()});
 #endif
     params.push_back({MPV_RENDER_PARAM_INVALID, nullptr});
-    if (mpv_render_context_create(&m_context, m_shared->mpv, params.data()) < 0) {
+    if (mpv_render_context_create(&m_context, mpv, params.data()) < 0) {
       qWarning("mpv: no render context");
       m_context = nullptr;
+      QMutexLocker locker(&m_shared->lock);
+      if (m_shared->item)
+        QMetaObject::invokeMethod(m_shared->item, "onRenderFailed", Qt::QueuedConnection);
       return;
     }
     mpv_render_context_set_update_callback(m_context, onUpdate, m_shared.get());
+    QMutexLocker locker(&m_shared->lock);
+    m_generation = ++m_shared->renderGeneration;
+    m_shared->renderReady = true;
+    if (m_shared->item)
+      QMetaObject::invokeMethod(m_shared->item, "onRenderReady", Qt::QueuedConnection,
+                                Q_ARG(quint64, m_generation));
   }
 
   std::shared_ptr<MpvShared> m_shared;
   mpv_render_context *m_context = nullptr;
+  quint64 m_generation = 0;
 };
 
 } // namespace
@@ -377,17 +403,15 @@ MpvItem::MpvItem(QQuickItem *parent)
   m_shared->item = this;
 }
 
-void MpvItem::ensureInitialized() const {
+void MpvItem::ensureInitialized() {
+  Q_ASSERT(QThread::currentThread() == thread());
   if (m_initialized)
     return;
   m_initialized = true;
-  auto *self = const_cast<MpvItem *>(this);
-  m_shared->preview = m_preview;
 
   mpv_handle *mpv = mpv_create();
   if (!mpv)
     qFatal("mpv_create failed");
-  m_shared->mpv = mpv;
 
   // What docs/decisions/player.md sets on top of mpv's own defaults.
   const std::pair<const char *, const char *> options[] = {
@@ -475,8 +499,13 @@ void MpvItem::ensureInitialized() const {
   }
   if (mpv_initialize(mpv) < 0)
     qFatal("mpv_initialize failed");
+  {
+    QMutexLocker locker(&m_shared->lock);
+    m_shared->preview = m_preview;
+    m_shared->mpv = mpv;
+  }
   if (!profile.isEmpty())
-    self->command({"apply-profile", profile});
+    command({"apply-profile", profile});
   mpv_request_log_messages(mpv, "error");
 
   const std::pair<Observed, std::pair<const char *, mpv_format>> previewObserved[] = {
@@ -528,13 +557,13 @@ void MpvItem::ensureInitialized() const {
   mpv_set_wakeup_callback(mpv, wakeup, m_shared.get());
 
   if (!m_preview) {
-    connect(self, &QQuickItem::windowChanged, self, [self](QQuickWindow *window) {
+    connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow *window) {
       if (!window)
         return;
-      connect(window, &QWindow::screenChanged, self, &MpvItem::tellScreen, Qt::UniqueConnection);
-      self->tellScreen();
+      connect(window, &QWindow::screenChanged, this, &MpvItem::tellScreen, Qt::UniqueConnection);
+      tellScreen();
     });
-    self->tellScreen();
+    tellScreen();
   }
 }
 
@@ -544,8 +573,13 @@ MpvItem::~MpvItem() {
 }
 
 QQuickFramebufferObject::Renderer *MpvItem::createRenderer() const {
-  ensureInitialized();
   return new MpvRenderer(m_shared);
+}
+
+void MpvItem::itemChange(ItemChange change, const ItemChangeData &value) {
+  QQuickFramebufferObject::itemChange(change, value);
+  if (change == ItemSceneChange && value.window && isComponentComplete())
+    ensureInitialized();
 }
 
 // The previous log is kept beside it: mpv empties its log on open, and a
@@ -567,14 +601,53 @@ void MpvItem::open(const QString &url, const QStringList &headers) {
   ensureInitialized();
   m_seeking = false;
   ++m_seekRevision;
+  bool ready = false;
+  {
+    QMutexLocker locker(&m_shared->lock);
+    ready = m_shared->renderReady;
+  }
+  if (!ready) {
+    m_pendingOpen = PendingOpen{url, headers};
+    update();
+    return;
+  }
+  m_pendingOpen.reset();
+  sendOpen(url, headers);
+}
+
+void MpvItem::sendOpen(const QString &url, const QStringList &headers) {
   set("http-header-fields", headers);
   command({"loadfile", url});
+}
+
+void MpvItem::onRenderReady(quint64 generation) {
+  {
+    QMutexLocker locker(&m_shared->lock);
+    if (!m_shared->renderReady || m_shared->renderGeneration != generation)
+      return;
+  }
+  if (m_pendingOpen) {
+    const PendingOpen pending = std::move(*m_pendingOpen);
+    m_pendingOpen.reset();
+    sendOpen(pending.url, pending.headers);
+    return;
+  }
+  // A recreated renderer on an already-open stream needs a paint pass.
+  update();
+}
+
+void MpvItem::onRenderFailed() {
+  if (!m_pendingOpen)
+    return;
+  m_pendingOpen.reset();
+  emit loadFailed(QStringLiteral("no render context"));
 }
 
 void MpvItem::retire() {
   if (m_retiring)
     return;
   m_retiring = true;
+  m_pendingOpen.reset();
   setVisible(false);
   setOpacity(0);
   if (!m_initialized || m_idle) {
@@ -598,6 +671,8 @@ void MpvItem::retire() {
 
 void MpvItem::command(const QStringList &args) {
   ensureInitialized();
+  if (!args.isEmpty() && args.first() == QLatin1String("stop"))
+    m_pendingOpen.reset();
   std::vector<QByteArray> bytes;
   std::vector<const char *> argv;
   for (const QString &arg : args)

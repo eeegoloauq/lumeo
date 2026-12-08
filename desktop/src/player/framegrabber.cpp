@@ -67,6 +67,7 @@ FrameGrabber::~FrameGrabber() {
   }
   if (!m_shared->mpv)
     return;
+  mpv_set_wakeup_callback(m_shared->mpv, nullptr, nullptr);
   // The shared state goes with the handle, so a wakeup still on its way
   // finds it. The application waits for the pool as it ends, so the mpv is
   // gone before the process is.

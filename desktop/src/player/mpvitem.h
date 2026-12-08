@@ -6,10 +6,12 @@
 #include <QPointer>
 #include <QQuickFramebufferObject>
 #include <QSet>
+#include <QStringList>
 #include <QVariant>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 
 struct mpv_handle;
 struct mpv_event_property;
@@ -22,6 +24,10 @@ struct MpvShared {
   QMutex lock;
   class MpvItem *item = nullptr;
   bool preview = false;
+  // Updated on the render thread when mpv_render_context is created or freed;
+  // loadfile waits for this so vo/libmpv never initializes without a context.
+  bool renderReady = false;
+  quint64 renderGeneration = 0;
   ~MpvShared();
 };
 
@@ -90,6 +96,11 @@ public:
 
   Renderer *createRenderer() const override;
   void componentComplete() override;
+
+protected:
+  void itemChange(ItemChange change, const ItemChangeData &value) override;
+
+public:
 
   bool paused() const { return m_paused; }
   bool seekable() const { return m_seekable; }
@@ -206,9 +217,16 @@ signals:
 
 private slots:
   void drainEvents();
+  void onRenderReady(quint64 generation);
+  void onRenderFailed();
 
 private:
-  void ensureInitialized() const;
+  struct PendingOpen {
+    QString url;
+    QStringList headers;
+  };
+  void ensureInitialized();
+  void sendOpen(const QString &url, const QStringList &headers);
   void onProperty(uint64_t id, const mpv_event_property *property);
   // The height of the screen the window is on, in device pixels, as
   // user-data/lumeo/screen, which the Anime4K profiles compare a file with.
@@ -262,5 +280,6 @@ private:
   bool m_keepsLog = true;
   bool m_preview = false;
   bool m_retiring = false;
-  mutable bool m_initialized = false;
+  bool m_initialized = false;
+  std::optional<PendingOpen> m_pendingOpen;
 };
