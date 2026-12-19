@@ -21,6 +21,10 @@ FocusScope {
     property var trailer: null
 
     readonly property alias mpv: video
+    // Where the clock and the bar stand. A seek past the end lands on the
+    // last picture, which on a file whose soundtrack outlasts it sits short
+    // of the length: at the end both say the end, not that picture's second.
+    readonly property real shownPosition: video.ended && video.duration > 0 ? video.duration : video.position
     // The window's, which the player only asks for: mpv's own fullscreen is
     // not used, so the window and mpv cannot disagree.
     property bool fullscreen: false
@@ -401,7 +405,7 @@ FocusScope {
                 objectName: "seekBar"
                 Layout.fillWidth: true
                 duration: video.duration
-                time: video.position
+                time: player.shownPosition
                 chapters: video.chapters
                 previews: session.previews
                 acquired: {
@@ -538,7 +542,7 @@ FocusScope {
                 Text {
                     objectName: "clock"
                     Layout.leftMargin: 8
-                    text: Words.clock(video.position) + " / " + Words.clock(video.duration)
+                    text: Words.clock(player.shownPosition) + " / " + Words.clock(video.duration)
                     color: "white"
                     font.family: Tokens.fontSans
                     font.pixelSize: 14
@@ -546,7 +550,7 @@ FocusScope {
                 }
 
                 Text {
-                    readonly property int chapter: seek.chapterAt(video.position)
+                    readonly property int chapter: seek.chapterAt(player.shownPosition)
 
                     Layout.fillWidth: true
                     Layout.leftMargin: 8

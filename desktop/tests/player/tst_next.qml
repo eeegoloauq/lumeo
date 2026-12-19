@@ -191,6 +191,21 @@ Item {
             tryVerify(() => !findChild(player, "nextCard").visible, 5000, "the card gone")
         }
 
+        // Held to the end, the skip key seeks past it, which leaves mpv on
+        // the last picture of a file whose soundtrack outlasts it; the clock
+        // still says the end rather than that picture's earlier second.
+        function test_theClockShowsTheEndOverTheHeldLastFrame() {
+            playing("d1", { state: "active" })
+            player.playback.next.second = 1000
+            seek(19.5)
+            tryVerify(() => player.mpv.ended && findChild(player, "nextCard").visible,
+                      10000, "the card over the held last frame")
+            keyClick(Qt.Key_Right)
+            tryVerify(() => player.mpv.position < 20, 5000, "on the last picture")
+            const atEnd = Words.clock(player.mpv.duration) + " / " + Words.clock(player.mpv.duration)
+            tryCompare(findChild(player, "clock"), "text", atEnd, 5000)
+        }
+
         // Seeking past the end while paused clamps to the last frame with
         // eof-reached=false in mpv; auto-advance still triggers.
         function test_seekingPastTheEndWhilePausedStillAdvances() {
