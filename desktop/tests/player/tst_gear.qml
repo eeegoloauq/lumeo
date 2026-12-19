@@ -129,14 +129,22 @@ Item {
             verify(player.mpv.position >= 5)
         }
 
-        function test_decodingGoesToSoftware() {
+        // The page shows the mode chosen, not the decoder this file uses:
+        // auto-safe on llvmpipe decodes in software, and the page says so
+        // instead of showing Software chosen.
+        function test_decodingShowsTheModeChosenAndSoftwareFallback() {
             playing_()
             openGear()
             page("decoding")
             click("software")
-            tryCompare(player.mpv, "hwdec", "no")
+            tryCompare(player.mpv, "decoding", "no")
+            verify(findChild(menu(), "software").current)
             click("hardware")
-            tryVerify(() => player.mpv.decoding !== "no")
+            tryCompare(player.mpv, "decoding", "auto-safe")
+            tryVerify(() => findChild(menu(), "hardware").current, 2000, "Hardware lit")
+            verify(!findChild(menu(), "software").current)
+            tryVerify(() => findChild(menu(), "softwareFallback").visible === (player.mpv.hwdec === "no"),
+                      2000, "the fallback note follows the decoder in use")
         }
 
         // The keys are read from this mpv, ours with the stored step among

@@ -127,7 +127,7 @@ MenuPanel {
                     }
                     PageRow {
                         shows: "decoding"
-                        value: menu.mpv.hwdec === "no" ? qsTrId("playerSoftware") : qsTrId("playerHardware")
+                        value: menu.mpv.decoding === "no" ? qsTrId("playerSoftware") : qsTrId("playerHardware")
                     }
                     Rectangle { width: parent.width; height: 1; color: "#30ffffff" }
                     MenuRow {
@@ -298,11 +298,16 @@ MenuPanel {
                     visible: menu.page === "decoding"
                     width: parent.width
 
+                    Note {
+                        objectName: "softwareFallback"
+                        visible: menu.mpv.decoding !== "no" && menu.mpv.hwdec === "no"
+                        text: qsTrId("playerDecodingFallback")
+                    }
                     MenuRow {
                         objectName: "hardware"
                         width: parent.width
                         label: qsTrId("playerHardware")
-                        current: menu.mpv.hwdec !== "no"
+                        current: menu.mpv.decoding !== "no"
                         // mpv's own value for turning it on: only the
                         // methods known to decode correctly.
                         onClicked: menu.mpv.set("hwdec", "auto-safe")
@@ -311,7 +316,7 @@ MenuPanel {
                         objectName: "software"
                         width: parent.width
                         label: qsTrId("playerSoftware")
-                        current: menu.mpv.hwdec === "no"
+                        current: menu.mpv.decoding === "no"
                         onClicked: menu.mpv.set("hwdec", "no")
                     }
                 }

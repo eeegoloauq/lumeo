@@ -2361,6 +2361,11 @@
         <extracomment>Software video decoding.</extracomment>
         <translation>Software</translation>
     </message>
+    <message id="playerDecodingFallback">
+        <source>This file is decoding in software.</source>
+        <extracomment>Shown in the player's Decoding page when Hardware is chosen but the file decodes in software.</extracomment>
+        <translation>This file is decoding in software.</translation>
+    </message>
     <message id="playerAskingMpv">
         <source>Asking mpv…</source>
         <extracomment>Player shortcuts page is waiting for mpv bindings.</extracomment>
