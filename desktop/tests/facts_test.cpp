@@ -74,6 +74,33 @@ private slots:
              QStringList({"Alt+1 = The video’s size"}));
   }
 
+  // PgUp starts the next episode and End goes to the end; off Advanced
+  // player keys, mpv's niche single keys are ignored while modifiers and the
+  // frame steps stay.
+  void nextEndAndTheFewKeys() {
+    const QVariantList bindings = {
+        binding("SPACE", "cycle pause"),
+        binding("1", "add contrast -1", "default", "adjust contrast"),
+        binding("z", "add sub-delay -0.1"),
+        binding("Shift+DOWN", "no-osd seek -5 exact", "default", "seek exactly 5 seconds backward"),
+        binding(",", "frame-back-step"),
+    };
+    const QStringList off =
+        lines(MpvFacts::shortcuts(bindings + MpvFacts::ownBindingList(5, false, false)));
+    QVERIFY(off.contains("PgUp = Next episode"));
+    QVERIFY(off.contains("End = Go to the end"));
+    QVERIFY(off.contains("Space, Click = Pause or play"));
+    QVERIFY(off.contains("Shift+↓ = Seek 5 seconds backward"));
+    QVERIFY(off.contains(", = Previous frame"));
+    QVERIFY2(!off.contains("Z = Show subtitles earlier"), qPrintable(off.join("\n")));
+    QVERIFY2(!off.join("\n").contains("Adjust contrast"), qPrintable(off.join("\n")));
+
+    const QStringList on =
+        lines(MpvFacts::shortcuts(bindings + MpvFacts::ownBindingList(5, false, true)));
+    QVERIFY(on.contains("Z = Show subtitles earlier"));
+    QVERIFY(on.contains("1 = Adjust contrast"));
+  }
+
   void keysAsTheirKeycapsRead() {
     QCOMPARE(MpvFacts::keyLabel("f"), "F");
     QCOMPARE(MpvFacts::keyLabel("F"), "Shift+F");

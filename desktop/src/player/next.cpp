@@ -189,7 +189,7 @@ QVariantMap Next::download() const {
 
 void Next::readPreferences() {
   const QVariantMap current = m_preferences->current();
-  m_countdownSeconds = current.value("nextCountdown", 5).toDouble();
+  m_countdownSeconds = current.value("nextCountdown", 2.5).toDouble();
   m_noticeSeconds = current.value("nextNotice", 0).toDouble();
   if (m_endedAt.isValid()) {
     if (grace() > 0 && hasNext())

@@ -134,13 +134,40 @@ Item {
                       "asked again")
         }
 
-        // The named ending offers the next episode, counting down to the end.
+        // The named ending offers the next episode, counting down to the end;
+        // PgUp takes the offer at once.
         function test_theNextEpisodeIsOfferedOverTheCredits() {
             playing("e1", { state: "active" })
             verify(!findChild(player, "nextCard").visible)
             seek(15)
             tryVerify(() => findChild(player, "nextCard").visible, 5000)
             verify(player.playback.next.secondsLeft >= 0, "it counts down")
+            keyClick(Qt.Key_PageUp)
+            tryCompare(next, "count", 1, 10000)
+            compare(next.signalArguments[0][0], "e2")
+        }
+
+        // Before the card is offered, PgUp starts the next episode all the
+        // same, rather than only seeking to the next chapter.
+        function test_pageUpStartsTheNextEpisodeBeforeTheCardAppears() {
+            playing("e1", { state: "active" })
+            seek(5)
+            verify(!findChild(player, "nextCard").visible, "no card yet")
+            keyClick(Qt.Key_PageUp)
+            tryCompare(next, "count", 1, 10000)
+            compare(next.signalArguments[0][0], "e2")
+            verify(bodies("PUT /api/v1/progress/" + item).some(b => b.watched === true))
+        }
+
+        // End goes to the end of the file, where the usual end offer takes
+        // over (mpv binds nothing to End by default).
+        function test_endGoesToTheEndOfTheEpisode() {
+            playing("d1", { state: "active" })
+            player.playback.next.second = 1000
+            seek(2)
+            keyClick(Qt.Key_End)
+            tryVerify(() => player.mpv.ended && findChild(player, "nextCard").visible,
+                      10000, "the card over the held last frame")
         }
 
         // An anime's ending can start before the core's 90%.
@@ -181,6 +208,7 @@ Item {
                       10000, "the card over the held last frame")
             verify(player.playback.next.counting, "smooth countdown active")
             verify(player.playback.next.countdownMs > 0, "countdown duration reported")
+            verify(player.playback.next.countdownMs <= 2500, "2.5 s by default")
             const ring = findChild(player, "nextRing")
             verify(ring && ring.fraction < 0.8, "ring starts unfilled and sweeps instead of snapping full")
             keyClick(Qt.Key_Right)

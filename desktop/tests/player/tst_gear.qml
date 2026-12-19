@@ -158,6 +158,8 @@ Item {
             verify(lines.some(l => l.split(" = ")[0].split(", ").includes("Space") && l.endsWith("= Pause or play")), lines.join("\n"))
             verify(lines.includes("Esc = Leave fullscreen, else back to the title"), lines.join("\n"))
             verify(lines.includes("← = Seek 5 seconds backward"), lines.join("\n"))
+            verify(lines.includes("End = Go to the end"), lines.join("\n"))
+            verify(!lines.includes("Z = Show subtitles earlier"), "mpv's niche keys are off by default")
             verify(!lines.some(l => l.includes("Quit")), "nothing to quit here")
         }
 

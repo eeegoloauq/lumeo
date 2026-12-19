@@ -9,7 +9,7 @@ Segments {
 
     // [{value, label, tip}]
     required property var presets
-    required property int value
+    required property real value
     // How a custom value reads on its segment.
     required property var describe
     property alias question: ask.title
@@ -18,8 +18,10 @@ Segments {
     property alias max: ask.max
     // What the question starts from.
     property alias initial: ask.initial
+    // Decimal places a custom value may take; 0 for a whole number.
+    property alias decimals: ask.decimals
 
-    signal chosen(int value)
+    signal chosen(real value)
 
     readonly property bool preset: presets.some(p => p.value === value)
 

@@ -87,15 +87,17 @@ public:
   static QVariantList shortcuts(const QVariantList &bindings, const QStringList &only = {});
   // The player's own bindings over mpv's, as `define-section` takes them:
   // its actions, and the arrows at the stored step so that mpv seeks. mpv's
-  // T is ours only where a window can ask to [stayOnTop].
-  static QStringList ownBindings(int seekStep, bool stayOnTop = canStayOnTop());
+  // T is ours only where a window can ask to [stayOnTop]. Off [advanced],
+  // mpv's niche single-key bindings are bound to `ignore`; modifier keys and
+  // the usual ones stay.
+  static QStringList ownBindings(int seekStep, bool stayOnTop = canStayOnTop(), bool advanced = false);
   // The same as input-bindings lists them.
-  static QVariantList ownBindingList(int seekStep, bool stayOnTop = canStayOnTop());
+  static QVariantList ownBindingList(int seekStep, bool stayOnTop = canStayOnTop(), bool advanced = false);
   // Wayland has no way for a window to ask to be kept above the others.
   static bool canStayOnTop();
   // The keyboard page of the settings: mpv's bindings and ours, the keys
-  // most people reach for unless [all].
-  Q_INVOKABLE QVariantList shortcutLines(int seekStep, bool all) const;
+  // most people reach for unless [all]; [advanced] keeps every mpv key.
+  Q_INVOKABLE QVariantList shortcutLines(int seekStep, bool all, bool advanced) const;
   // A key as its keycap reads; empty for media and power keys, whose purpose
   // is printed on them.
   static QString keyLabel(const QString &key);

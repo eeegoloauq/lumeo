@@ -50,6 +50,8 @@ ShellPage {
             return "appearance"
         if (["askCopy", "nextNotice", "nextCountdown", "seekStep"].includes(key))
             return "playback"
+        if (key === "advancedKeys")
+            return "shortcuts"
         if (key === "audioLanguages" || key.startsWith("subtitle"))
             return "audioSubtitles"
         if (["keep", "keepDays", "diskLimit", "prefetch", "downloadDir", "uploadLimit", "downloadLimit"].includes(key))
@@ -139,7 +141,7 @@ ShellPage {
                 backTo: page.backTo
                 onBack: page.back()
             }
-            ShortcutsSection {}
+            ShortcutsSection { settings: page }
             AboutSection { settings: page }
         }
     }

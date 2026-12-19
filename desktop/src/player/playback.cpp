@@ -398,11 +398,15 @@ void Playback::resume() {
 void Playback::defineBindings() {
   if (!m_mpv || !m_preferences)
     return;
-  const int step = m_preferences->current().value("seekStep", 5).toInt();
-  if (step == m_seekStep)
+  const QVariantMap current = m_preferences->current();
+  const int step = current.value("seekStep", 5).toInt();
+  const bool advanced = current.value("advancedKeys", false).toBool();
+  if (m_bindingsDefined && step == m_seekStep && advanced == m_advancedKeys)
     return;
+  m_bindingsDefined = true;
   m_seekStep = step;
-  const QStringList bindings = MpvFacts::ownBindings(step);
+  m_advancedKeys = advanced;
+  const QStringList bindings = MpvFacts::ownBindings(step, MpvFacts::canStayOnTop(), advanced);
   m_mpv->command({"define-section", "lumeo", bindings.join('\n'), "default"});
   m_mpv->command({"enable-section", "lumeo"});
   m_mpv->get("input-bindings", this, [this](const QVariant &value) {

@@ -131,6 +131,12 @@ FocusScope {
         onAction: name => {
             if (name === "tracks")
                 player.toggleMenu("tracks")
+            else if (name === "next") {
+                if (session.next && session.next.canAdvance())
+                    session.next.advance()
+                else
+                    video.command(["add", "chapter", "1"])
+            }
             else if (name === "escape" && player.menu !== "")
                 player.menu = ""
             else if (name === "fullscreen")

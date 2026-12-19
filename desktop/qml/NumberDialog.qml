@@ -2,15 +2,24 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Lumeo
 
-// Asks for a whole number between [min] and [max].
+// Asks for a number between [min] and [max], whole unless [decimals] says
+// how many decimal places it may take.
 Dialog {
     id: dialog
 
     property string unit
-    property int min
-    property int max
-    property int initial
-    readonly property int number: Number(field.text)
+    property real min
+    property real max
+    property real initial
+    property int decimals: 0
+    readonly property real number: Number(field.text.replace(",", "."))
+
+    function textFor(value) {
+        if (dialog.decimals > 0)
+            return Number(value).toLocaleString(Qt.locale(), "f", dialog.decimals)
+                .replace(/[.,]0+$/, "")
+        return String(Math.round(value))
+    }
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -20,7 +29,7 @@ Dialog {
     topPadding: 8
 
     onAboutToShow: {
-        field.text = String(Math.max(min, Math.min(initial, max)))
+        field.text = textFor(Math.max(min, Math.min(initial, max)))
         field.selectAll()
         field.forceActiveFocus()
     }
@@ -47,11 +56,23 @@ Dialog {
         Row {
             spacing: 10
 
+            IntValidator {
+                id: whole
+                bottom: Math.ceil(dialog.min)
+                top: Math.floor(dialog.max)
+            }
+            DoubleValidator {
+                id: fractional
+                bottom: dialog.min
+                top: dialog.max
+                decimals: dialog.decimals
+                notation: DoubleValidator.StandardNotation
+            }
             TextField {
                 id: field
                 objectName: "number"
                 width: 160
-                validator: IntValidator { bottom: dialog.min; top: dialog.max }
+                validator: dialog.decimals > 0 ? fractional : whole
                 color: Tokens.text
                 font.family: Tokens.fontSans
                 font.pixelSize: 15
@@ -71,8 +92,8 @@ Dialog {
             }
         }
         Text {
-            text: qsTrId("settingsNumberRange").arg(dialog.min.toLocaleString(Qt.locale(), "f", 0))
-                                               .arg(dialog.max.toLocaleString(Qt.locale(), "f", 0))
+            text: qsTrId("settingsNumberRange").arg(dialog.textFor(dialog.min))
+                                               .arg(dialog.textFor(dialog.max))
                                                .arg(dialog.unit)
             color: Tokens.muted
             font.family: Tokens.fontSans

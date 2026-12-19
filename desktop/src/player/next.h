@@ -69,7 +69,7 @@ public:
   double fill() const { return m_fill; }
   int secondsLeft() const { return m_secondsLeft; }
   bool advancing() const { return m_advancing; }
-  bool canAdvance() const;
+  Q_INVOKABLE bool canAdvance() const;
   SourceChoice *choice() const { return m_choice; }
   QVariantMap starting() const { return m_starting; }
 
@@ -164,7 +164,7 @@ private:
   QPointer<MpvItem> m_mpv;
   Marks m_marks;
   // The preferences' nextCountdown and nextNotice, in seconds.
-  double m_countdownSeconds = 5;
+  double m_countdownSeconds = 2.5;
   double m_noticeSeconds = 0;
   Core *m_core;
   Preferences *m_preferences;

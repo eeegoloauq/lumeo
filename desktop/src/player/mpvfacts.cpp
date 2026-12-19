@@ -80,6 +80,8 @@ QString ownLabel(const QString &cmd) {
     return qtTrId("playerShortcutSizeVideo");
   if (cmd == "script-message lumeo size-double")
     return qtTrId("playerShortcutSizeDouble");
+  if (cmd == "script-message lumeo next")
+    return qtTrId("playerShortcutNextEpisode");
   return {};
 }
 
@@ -111,6 +113,7 @@ QString commandLabel(const QString &cmd) {
       {"add chapter -1", "playerCommandChapterPrevious"},
       {"ab-loop", "playerCommandAbLoop"},
       {"show-progress", "playerCommandProgress"},
+      {"seek 100 absolute-percent+exact", "playerCommandEnd"},
   };
   const auto at = labels.constFind(cmd);
   return at == labels.constEnd() ? QString() : qtTrId(*at);
@@ -503,7 +506,16 @@ QVariantList MpvFacts::shortcuts(const QVariantList &bindings, const QStringList
 
 bool MpvFacts::canStayOnTop() { return !QGuiApplication::platformName().startsWith("wayland"); }
 
-QStringList MpvFacts::ownBindings(int seekStep, bool stayOnTop) {
+QStringList MpvFacts::ownBindings(int seekStep, bool stayOnTop, bool advanced) {
+  // Single keys mpv binds for tweaks most viewers never reach for. They
+  // stay with a modifier, and the frame steps and the usual controls do.
+  static const QStringList advancedOnlyKeys = {
+      "1", "2", "3", "4", "5", "6", "7", "8", "*", "/", "<", ">", "@", "A", "BS", "DEL",
+      "E", "ENTER", "F", "F8", "F9", "G", "HOME", "J", "KP1", "KP2", "KP3", "KP4", "KP5",
+      "KP6", "KP7", "KP8", "KP9", "KP_DIVIDE", "KP_MULTIPLY", "L", "MENU", "O", "P", "Q",
+      "R", "S", "SHARP", "V", "W", "Z", "`", "b", "d", "e", "g", "i", "j", "l", "o", "p",
+      "r", "t", "u", "w", "x", "z", "{", "}", "_", "?",
+  };
   QStringList bindings{
       "MBTN_LEFT cycle pause",
       "ESC script-message lumeo escape",
@@ -513,6 +525,11 @@ QStringList MpvFacts::ownBindings(int seekStep, bool stayOnTop) {
       "f script-message lumeo fullscreen",
       "F11 script-message lumeo fullscreen",
       "MBTN_LEFT_DBL script-message lumeo fullscreen",
+      // PgUp starts the next episode at once, before the card is offered;
+      // with none it falls back to mpv's next chapter in Player.qml.
+      "PGUP script-message lumeo next",
+      // mpv binds nothing to End; every player's End goes to the end.
+      "END seek 100 absolute-percent+exact",
       QString("LEFT seek -%1").arg(seekStep),
       QString("RIGHT seek %1").arg(seekStep),
       // mpv's exact seeks, without their `no-osd`: every seek shows where
@@ -541,22 +558,27 @@ QStringList MpvFacts::ownBindings(int seekStep, bool stayOnTop) {
              << QString("%1_UP add volume 2").arg(pad) << QString("%1_DOWN add volume -2").arg(pad);
   if (stayOnTop)
     bindings.append("T script-message lumeo ontop");
+  if (!advanced)
+    for (const QString &key : advancedOnlyKeys)
+      bindings.append(key + " ignore");
   return bindings;
 }
 
-QVariantList MpvFacts::shortcutLines(int seekStep, bool all) const {
+QVariantList MpvFacts::shortcutLines(int seekStep, bool all, bool advanced) const {
   // By mpv's names: what each does, and every other key that does the
   // same, is read from the bindings; nothing about a key is written here.
   static const QStringList everyday = {
       "SPACE", "LEFT", "RIGHT", "Shift+LEFT", "Shift+RIGHT", "DOWN", "UP", "9", "0", "m",
-      "f", "F11", "c", "v", "[", "]", "s", "q", "ESC",
+      "f", "F11", "c", "v", "[", "]", "s", "q", "ESC", "PGUP", "PGDWN", "END", ",", ".",
+      "I",
   };
-  return shortcuts(m_bindings + ownBindingList(seekStep), all ? QStringList() : everyday);
+  return shortcuts(m_bindings + ownBindingList(seekStep, canStayOnTop(), advanced),
+                   all ? QStringList() : everyday);
 }
 
-QVariantList MpvFacts::ownBindingList(int seekStep, bool stayOnTop) {
+QVariantList MpvFacts::ownBindingList(int seekStep, bool stayOnTop, bool advanced) {
   QVariantList list;
-  for (const QString &line : ownBindings(seekStep, stayOnTop)) {
+  for (const QString &line : ownBindings(seekStep, stayOnTop, advanced)) {
     const qsizetype space = line.indexOf(' ');
     list.append(QVariantMap{{"key", line.left(space)}, {"cmd", line.mid(space + 1)}, {"section", "lumeo"}});
   }

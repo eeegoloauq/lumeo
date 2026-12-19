@@ -61,21 +61,41 @@ should have to learn ours: play, the seek bar, volume, subtitles, speed and
 picture, fullscreen. What is not there is as deliberate: no stop button
 (closing is stopping), no skip buttons, no menu bar of every mpv property.
 
-**The keys are mpv's.** Every press goes to mpv as a key — `keydown` on the
-press, `keyup` on the release, with mpv's own auto-repeat in between — and
-what it does is what mpv's default bindings say: seek by keyframes on the
-arrows, frame steps on `.` and `,`, speed on `[`/`]`/`{`/`}`/Backspace, volume
-on `9`/`0` and the wheel, `m`, chapters on PgUp/PgDn, loops on `l`, zoom and
-pan on Alt with `+`/`-` and the arrows, subtitle delay, size and position on
-`z`/`x`, `Shift+g`/`Shift+f`, `r`/`t`, and `I` for mpv's own statistics page.
-libmpv starts with these off (`input-default-bindings=no` is the client API's
-default), which is why they were absent: the player kept a table of a dozen
-keys of its own and dropped the rest, and had fewer keys than mpv while sitting
-on top of it. The bar is read back from mpv's properties — `volume`, `mute`,
-`speed`, `sub-delay`, `fullscreen` — so the key and the control always agree,
-and what is remembered for the next film is what mpv ended up at. Shift with
-the arrows is mpv's exact seek bound again without its `no-osd`: every seek
-says where it landed.
+**The keys are mpv's, with a curated set by default.** Every press goes to
+mpv as a key — `keydown` on the press, `keyup` on the release, with mpv's own
+auto-repeat in between — and what it does is what mpv's bindings say. libmpv
+starts with mpv's defaults off (`input-default-bindings=no` is the client
+API's default), which is why they were absent: the player kept a table of a
+dozen keys of its own and dropped the rest, and had fewer keys than mpv while
+sitting on top of it. Now `input-default-bindings` is on and our section
+overrides what a casual viewer should not trigger by accident: the niche
+single-key defaults are bound to `ignore` there unless Advanced player keys
+is on (`advancedKeys`, off by default), while modifier bindings and the keys
+every viewer reaches for stay.
+
+What stays off Advanced player keys is mpv's own default set: the arrows
+(ours at `seekStep`, Shift with them for exact seeks, Up/Down for a minute),
+Space, `9`/`0` and the wheel for volume, `m`, `,`/`.`, `[`/`]`, `v`, `s`,
+`I`, PgDn for the previous chapter, PgUp for the next episode and End for the
+end of the file, plus every binding with a modifier and mpv's media, mouse
+and wheel keys. PgUp starts the next episode at once whenever one is known,
+even before its card is offered (and over the credits it takes the card at
+once); with no next episode — a film or the last one — it is mpv's next
+chapter as before. End seeks to the end, which runs the usual end offer; mpv
+binds nothing to it. The player's own actions — Esc, `q`, `c`, `f`, F11,
+Alt+0/1/2, T and the gamepad — are always there. What is left to Advanced
+player keys is the rest of mpv's single keys: picture tweaks on `1`–`8`,
+subtitle delay, position and scale, aspect, panscan, numpad zoom and scale,
+loops, deinterlace, editions, track cycling, shuffle keys, playlists, the
+console and mpv's own panels. The switch is in Settings › Shortcuts, not in
+the player's gear: it is the viewer's habit, not something about the film,
+and the gear stays the film's own picture and sources.
+
+The bar is read back from mpv's properties — `volume`, `mute`, `speed`,
+`sub-delay`, `fullscreen` — so the key and the control always agree, and what
+is remembered for the next film is what mpv ended up at. Shift with the
+arrows is mpv's exact seek bound again without its `no-osd`: every seek says
+where it landed.
 
 Down and up, not a `keypress` per event the keyboard sends, because the
 repeat has to be mpv's: only mpv knows that a held arrow seeks again and a
@@ -89,14 +109,23 @@ the interface waits on mpv").
 No key is ours. The player's own actions are bindings in an mpv input
 section (`ESC` → `script-message lumeo escape`, `q` → `script-message lumeo
 back`, `c` → `script-message lumeo tracks`, `f`, `F11` and `MBTN_LEFT_DBL`
-→ `script-message lumeo fullscreen`, `MBTN_LEFT` → `cycle pause`), and the
-player answers the `client-message` it reads among mpv's events. mpv's
-precedence then decides: the console's forced bindings win while it is open,
-and a user's input.conf can rebind our actions. The same client hears the
-core's shutdown, so any binding to `quit` closes the player instead of leaving
+→ `script-message lumeo fullscreen`, `MBTN_LEFT` → `cycle pause`, `PGUP` →
+`script-message lumeo next`, `END` → seek to the end), and the player answers
+the `client-message` it reads among mpv's events. The same section carries
+the `ignore` overrides when Advanced player keys is off. mpv's precedence
+then decides: the console's forced bindings win while it is open, and a
+user's input.conf can rebind our actions. The same client hears the core's
+shutdown, so any binding to `quit` closes the player instead of leaving
 a dead picture. Esc undoes one thing at a time, as mpv and the browsers do: an open
 menu, then fullscreen, then the film; `q` leaves at once. A film takes the
 screen when it starts, so one stray Esc used to end it.
+
+**The next episode waits 2.5 seconds by default.** On the held last frame
+`nextCountdown` counts down from 2.5 seconds (0 waits for a press; a fraction
+may be set), while credits the file names as a chapter are their own
+countdown. PgUp starts the next episode at once whatever is on screen, before
+the card has appeared; a click on the card or the bar's next button does the
+same. End goes to the end of the file, which triggers that end offer.
 
 The subtitle background (none, shadow, box) is a core preference set from the
 subtitle style page. mpv 0.38 moved the box to `sub-border-style` and made
@@ -118,8 +147,10 @@ writes beside it, and the "Keyboard shortcuts" page under the gear prints
 that, one line per command, ours included. Left off it are the
 bindings with nothing to act on here — quitting, the playlist, mpv's own
 window — and the media keys, which reach mpv and do what is printed on them.
-A key that mpv gains or loses appears or goes without a line of ours
-changing.
+Keys our section binds to `ignore` are left off too, so the page shows what
+works in the mode chosen; the Settings › Shortcuts list reads mpv through
+the same filter. A key that mpv gains or loses appears or goes without a
+line of ours changing.
 
 Every seek is exact, `hr-seek=yes`. mpv's `default` lands a relative seek
 on a keyframe, and with keyframes 5–10 s apart a 5 s arrow moved 15 s, or
@@ -252,7 +283,12 @@ not in the core. Volume and speed are not: the volume follows the room and the
 hour, and a series that kept last night's quiet would start quiet by day.
 Decoding is kept against the machine's own switch (Settings › Playback,
 on by default): with it off a film starts in software, and a title put back
-on the graphics keeps that, as one taken off them does with it on.
+on the graphics keeps that, as one taken off them does with it on. The
+Decoding page shows the mode chosen (`hwdec`: Hardware is `auto-safe`,
+Software is `no`), not which decoder a file happened to use
+(`hwdec-current`); when Hardware is chosen and a file still decodes in
+software, the page says so, and auto-safe's fallback for that file does not
+change the setting.
 
 **A playing film keeps the screen on.** mpv's `stop-screensaver` works through
 a window of mpv's own, which a render API client has none of, so the player
@@ -263,8 +299,9 @@ each desktop's own screensaver interface. A pause lets go.
 **Chapters are marks on the bar, not a button.** Most films have none; an
 anime release has an opening and an ending. What every player that has them
 does is the same and is all there is to do: a gap in the track where each one
-starts, the chapter's name in the bubble over the pointer, and PgUp/PgDn,
-which are mpv's already. The list to jump by is a section of the Playback
+starts, the chapter's name in the bubble over the pointer, and PgDn for the
+previous chapter (PgUp too when there is no next episode; in a series PgUp
+starts the next episode). The list to jump by is a section of the Playback
 menu, under speed and picture so that those two never move, and it is not
 there at all for a file with none. A button of its own on the bar would be a
 bar that changes shape for one file in twenty. The marks are drawn by

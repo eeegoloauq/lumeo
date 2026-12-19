@@ -508,19 +508,25 @@ turns the player into a seedbox (`Background`, `desktop/src/platform/`):
   window. A build with no core beside it has neither row: another launch of
   it would not bring a hidden window back.
 
-The Shortcuts section is read, not written: mpv's own bindings, asked of an
-mpv started for the page, with ours (`ownBindings`) over them — the arrows at
-the stored step among them. A key's label is mpv's comment on its binding, so
-the page cannot drift from what the keys do. The arrow step is itself a
-binding in our section rather than a seek of ours: the key goes to mpv as every
-other key does, and mpv seeks.
+The Shortcuts section is read from mpv with one switch of its own: Advanced
+player keys (`advancedKeys`, a core preference, off by default). Off, the
+niche single-key defaults are bound to `ignore` and the page lists only the
+keys that work — the arrows at the stored step, the modifier keys, the usual
+controls and our next-episode and end keys; on, mpv's full default keyboard
+is back and listed. The switch is there and not in the player's gear: it is a
+viewer's habit, not the film's picture or sources. A key's label is mpv's
+comment on its binding, so the page cannot drift from what the keys do. The
+arrow step is itself a binding in our section rather than a seek of ours:
+the key goes to mpv as every other key does, and mpv seeks.
 
 Show next episode (`nextNotice`) is when the next-episode card appears before
 an end the file does not mark. 0, the default, offers it on the last frame.
-It is an offer, not the countdown: the countdown still starts on the held
-last frame, and credits marked as a chapter still decide on their own. A file
+It is an offer, not the countdown: Play next episode (`nextCountdown`) is the
+countdown on the held last frame, 2.5 seconds by default and 0 for on a
+press, and credits marked as a chapter still decide on their own. A file
 shorter than twice the notice gets the card at its end, or a short one would
-carry it from its first minute.
+carry it from its first minute. PgUp starts the next episode at once, before
+the card has appeared, and End goes to the end of the file.
 
 The folder chooser is the system's (`QFileDialog`: the portal on Linux,
 `IFileDialog` on Windows). It names this machine's folders, so Change on the

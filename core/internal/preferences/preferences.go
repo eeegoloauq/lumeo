@@ -84,13 +84,17 @@ type Preferences struct {
 	// NextCountdown is how many seconds the last frame of an episode is held,
 	// counting down, before the next one starts by itself; 0 means it waits
 	// for a press. Credits the file marks as a chapter are the countdown
-	// themselves: the next episode starts when they end.
-	NextCountdown int `json:"nextCountdown"`
+	// themselves: the next episode starts when they end. A fraction is allowed:
+	// the default is 2.5 s.
+	NextCountdown float64 `json:"nextCountdown"`
 	// NextNotice is how many seconds before the end of an episode the card
 	// offering the next one appears; 0 offers it on the last frame.
 	NextNotice int `json:"nextNotice"`
 	// SeekStep is the jump of the arrow keys, in seconds.
 	SeekStep int `json:"seekStep"`
+	// AdvancedKeys leaves all of mpv's default single-key bindings on; off
+	// only the usual keys and the ones with a modifier are.
+	AdvancedKeys bool `json:"advancedKeys"`
 	// DownloadDir is where new downloads go; empty is the core's own place
 	// in its data directory. Downloads already made stay where they are.
 	DownloadDir string `json:"downloadDir"`
@@ -213,6 +217,7 @@ func (s *Service) Get(ctx context.Context) (Preferences, error) {
 	overlay(stored, "nextCountdown", &effective.NextCountdown)
 	overlay(stored, "nextNotice", &effective.NextNotice)
 	overlay(stored, "seekStep", &effective.SeekStep)
+	overlay(stored, "advancedKeys", &effective.AdvancedKeys)
 	overlay(stored, "downloadDir", &effective.DownloadDir)
 	overlay(stored, "uploadLimit", &effective.UploadLimit)
 	overlay(stored, "downloadLimit", &effective.DownloadLimit)
@@ -344,7 +349,7 @@ func validate(document map[string]json.RawMessage) (map[string]json.RawMessage, 
 			changes[key], err = oneOf(key, raw, SubtitleBackgrounds)
 		case "subtitleColor":
 			changes[key], err = oneOf(key, raw, SubtitleColors)
-		case "subtitleKeepStyling", "prefetch", "askCopy", "checkUpdates", "betaUpdates":
+		case "subtitleKeepStyling", "prefetch", "askCopy", "checkUpdates", "betaUpdates", "advancedKeys":
 			changes[key], err = boolean(key, raw)
 		case "episodeArtwork":
 			changes[key], err = oneOf(key, raw, []string{"show", "blur", "hide"})
@@ -359,7 +364,7 @@ func validate(document map[string]json.RawMessage) (map[string]json.RawMessage, 
 		case "diskLimit", "deviceDiskLimit":
 			changes[key], err = integer(key, raw, 0, 1<<50)
 		case "nextCountdown":
-			changes[key], err = integer(key, raw, 0, 60)
+			changes[key], err = number(key, raw, 0, 60)
 		case "nextNotice":
 			changes[key], err = integer(key, raw, 0, 120)
 		case "seekStep":
@@ -391,6 +396,7 @@ var personalKeys = []string{
 	"subtitleLanguages", "audioLanguages", "subtitleMode", "subtitlesWithAudio", "subtitleScale",
 	"subtitlePosition", "subtitleBackground", "subtitleColor", "subtitleKeepStyling",
 	"episodeArtwork", "accent", "askCopy", "maxQuality", "nextCountdown", "nextNotice", "seekStep",
+	"advancedKeys",
 }
 
 // Personal reports whether key is one of the viewer's own preferences.
@@ -450,7 +456,7 @@ func known(key string) bool {
 	case "subtitleLanguages", "audioLanguages", "subtitleMode", "subtitlesWithAudio", "subtitleScale",
 		"subtitlePosition", "subtitleBackground", "subtitleColor", "subtitleKeepStyling",
 		"episodeArtwork", "accent", "keep", "keepDays", "diskLimit", "prefetch", "askCopy", "maxQuality", "checkUpdates",
-		"betaUpdates", "nextCountdown", "nextNotice", "seekStep", "downloadDir",
+		"betaUpdates", "nextCountdown", "nextNotice", "seekStep", "advancedKeys", "downloadDir",
 		"uploadLimit", "downloadLimit", "deviceDiskLimit", "deviceMaxKeepDays", "serverKeepWatchedDays", "serverKeepUnwatchedDays":
 		return true
 	}

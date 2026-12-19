@@ -64,6 +64,40 @@ Item {
             tryCompare(page, "lit", "playback")
         }
 
+        // The default is 2.5 s, shown as its own preset; a custom delay may
+        // take one decimal place.
+        function test_nextCountdownDefaultsToTwoAndHalfSecondsAndTakesAFraction() {
+            const choice = playback("nextCountdown")
+            verify(findChild(choice, "segment-2.5").checked, "the default preset is lit")
+            mouseClick(findChild(choice, "segment--1"))
+            const field = findChild(window.Overlay.overlay, "number")
+            tryVerify(() => field?.activeFocus === true, 2000, "the question")
+            keyClick(Qt.Key_A, Qt.ControlModifier)
+            for (const key of "3.5")
+                keyClick(key)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => patches().length === 1, 2000)
+            verify(patches()[0].includes('"nextCountdown":3.5'), patches()[0])
+        }
+
+        // Advanced player keys are a switch in Shortcuts, off by default.
+        function test_advancedPlayerKeysAreAToggleInShortcuts() {
+            const toggle = findChild(page, "advancedKeys")
+            mouseClick(findChild(page, "nav-shortcuts"))
+            tryCompare(page, "lit", "shortcuts")
+            let was = NaN
+            tryVerify(() => {
+                const y = toggle.mapToItem(window, 0, 0).y
+                const settled = y === was && y >= 0 && y + toggle.height <= window.height
+                was = y
+                return settled
+            }, 5000, "the switch in the window")
+            verify(!toggle.checked, "off by default")
+            mouseClick(toggle)
+            tryVerify(() => patches().length === 1, 2000)
+            verify(patches()[0].includes('"advancedKeys":true'), patches()[0])
+        }
+
         // A value outside the presets is asked for, and only a number in
         // range can be set.
         function test_customAsksForANumberAndSendsIt() {

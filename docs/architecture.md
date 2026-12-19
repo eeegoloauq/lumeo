@@ -195,7 +195,7 @@ to another client is a key here; a fact about one machine or screen stays in
 the client's own `client.json`.
 
 The keys the client applies (subtitles, accent, `seekStep`, `nextNotice`,
-`nextCountdown`) the core only validates and stores. The ones only the core can
+`nextCountdown`, `advancedKeys`) the core only validates and stores. The ones only the core can
 apply it applies itself, before the change is answered: `keep`, `keepDays` and
 `diskLimit` run a pass of the keep policy; `downloadDir` is checked on the
 spot (absolute, made if missing, a probe file written and removed) and moves

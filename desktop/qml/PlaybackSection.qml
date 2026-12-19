@@ -16,6 +16,11 @@ SettingsBlock {
         settings.set(section, key, value)
     }
 
+    function afterSeconds(value) {
+        const text = Number(value).toLocaleString(Qt.locale(), "f", 1).replace(/[.,]0$/, "")
+        return qsTrId("settingsAfterSeconds").arg(text)
+    }
+
     SettingsCard {
         SettingRow {
             visible: block.known
@@ -74,13 +79,15 @@ SettingsBlock {
                 objectName: "nextCountdown"
                 presets: [
                     { value: 0, label: qsTrId("settingsOnPress") },
+                    { value: 2.5, label: qsTrId("settingsAfterTwoHalfSeconds") },
                     { value: 5, label: qsTrId("settingsAfterFiveSeconds") },
                 ]
                 value: block.current.nextCountdown ?? 0
-                describe: seconds => qsTrId("settingsAfterSeconds", seconds)
+                describe: seconds => block.afterSeconds(seconds)
                 question: qsTrId("settingsPlayNextEpisodeAfter")
                 unit: qsTrId("commonSecondUnit")
-                min: 1
+                decimals: 1
+                min: 0.5
                 max: 60
                 initial: value === 0 ? 10 : value
                 onChosen: value => block.set("nextCountdown", value)

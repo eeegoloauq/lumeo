@@ -163,10 +163,49 @@ Item {
             keyClick(Qt.Key_Right)
             tryVerify(() => Math.abs(player.mpv.position - (at + 5)) < 0.5, 5000,
                       "the arrow seeks the stored step")
+            keyClick(Qt.Key_PageDown)
+            tryVerify(() => player.mpv.position < 5, 5000, "PgDn goes to the previous chapter")
+            keyClick(Qt.Key_PageUp)
+            tryVerify(() => player.mpv.position >= 5, 5000,
+                      "PgUp is the next chapter when there is no next episode")
             keyClick(Qt.Key_M)
             tryVerify(() => player.mpv.muted, 5000, "m mutes")
             keyClick(Qt.Key_Q)
             tryCompare(closed, "count", 1, 5000, "q leaves")
+        }
+
+        // Off by default, mpv's niche single keys are ignored while the
+        // frame step stays; Advanced player keys lets them work again.
+        function test_advancedPlayerKeysKeepMpvSingleKeysOffUnlessChosen() {
+            playing()
+            let contrast = NaN, after = NaN
+            player.mpv.get("contrast", value => contrast = value)
+            tryVerify(() => !isNaN(contrast), 5000, "contrast read")
+            keyClick(Qt.Key_1)
+            wait(200)
+            player.mpv.get("contrast", value => after = value)
+            tryVerify(() => !isNaN(after), 5000, "contrast read again")
+            compare(after, contrast, "1 changes nothing by default")
+            keyClick(Qt.Key_Period)
+            tryVerify(() => player.mpv.paused, 5000, "frame step stays on")
+            keyClick(Qt.Key_Space)
+            tryVerify(() => !player.mpv.paused, 5000, "playing again")
+
+            const advanced = fakeCore.read("preferences.json")
+            advanced.advancedKeys = true
+            fakeCore.answer("PATCH", "/api/v1/preferences", 200, advanced)
+            Preferences.patch({ advancedKeys: true })
+            tryVerify(() => Preferences.current.advancedKeys === true, 5000, "the preference applied")
+            player.forceActiveFocus()
+            keyClick(Qt.Key_1)
+            tryVerify(() => {
+                player.mpv.get("contrast", value => after = value)
+                return after !== contrast
+            }, 5000, "1 adjusts the contrast when advanced")
+
+            fakeCore.answer("PATCH", "/api/v1/preferences", 200, fakeCore.read("preferences.json"))
+            Preferences.patch({ advancedKeys: false })
+            tryVerify(() => Preferences.current.advancedKeys === false, 5000, "back off")
         }
 
         // A gamepad is mpv's while the keys are, by mpv's GAMEPAD_ names,

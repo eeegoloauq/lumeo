@@ -192,7 +192,7 @@ func serve(cfg config.Config, stdin io.Reader, log *slog.Logger) error {
 		Prefetch:            true,
 		CheckUpdates:        true,
 		BetaUpdates:         update.IsBeta(version),
-		NextCountdown:       5,
+		NextCountdown:       2.5,
 		NextNotice:          0,
 		SeekStep:            5,
 		// The owner's ceiling on what devices of a media server keep, and a

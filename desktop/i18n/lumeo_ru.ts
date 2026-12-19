@@ -512,10 +512,25 @@
         <extracomment>On a press in ui/screens/settings/playback_section.dart</extracomment>
         <translation>По нажатию</translation>
     </message>
+    <message id="settingsAfterTwoHalfSeconds">
+        <source>After 2.5 s</source>
+        <extracomment>Delay preset in Play next episode settings.</extracomment>
+        <translation>Через 2,5 с</translation>
+    </message>
     <message id="settingsAfterFiveSeconds">
         <source>After 5 s</source>
         <extracomment>After 5 s in ui/screens/settings/playback_section.dart</extracomment>
         <translation>Через 5 с</translation>
+    </message>
+    <message id="settingsAdvancedKeys">
+        <source>Advanced player keys</source>
+        <extracomment>Settings › Shortcuts: switch for all of mpv's default keyboard shortcuts.</extracomment>
+        <translation>Расширенные клавиши плеера</translation>
+    </message>
+    <message id="settingsAdvancedKeysHint">
+        <source>All of mpv’s keys, including brightness, zoom and subtitle delay.</source>
+        <extracomment>Settings › Shortcuts: hint under Advanced player keys.</extracomment>
+        <translation>Все клавиши mpv, включая яркость, масштаб и задержку субтитров.</translation>
     </message>
     <message id="settingsPlayNextEpisodeAfter">
         <source>Play the next episode after</source>
@@ -952,14 +967,10 @@
             <numerusform>%n с</numerusform>
         </translation>
     </message>
-    <message id="settingsAfterSeconds" numerus="yes">
-        <source>After %n s</source>
-        <extracomment>Delay option in Play next episode settings. (%n count)</extracomment>
-        <translation>
-            <numerusform>Через %n с</numerusform>
-            <numerusform>Через %n с</numerusform>
-            <numerusform>Через %n с</numerusform>
-        </translation>
+    <message id="settingsAfterSeconds">
+        <source>After %1 s</source>
+        <extracomment>Delay option in Play next episode settings. (%1 seconds, with at most one decimal)</extracomment>
+        <translation>Через %1 с</translation>
     </message>
     <message id="settingsTimelinePreviewsHint">
         <source>Frames over the seek bar, from a second player on the same file.</source>
@@ -2807,6 +2818,11 @@
         <extracomment>Own shortcut action shown in player shortcuts list.</extracomment>
         <translation>Во весь экран</translation>
     </message>
+    <message id="playerShortcutNextEpisode">
+        <source>Next episode</source>
+        <extracomment>Own shortcut action in player shortcuts list.</extracomment>
+        <translation>Следующая серия</translation>
+    </message>
     <message id="playerSizeS">
         <source>S</source>
         <extracomment>Small subtitle size button.</extracomment>
@@ -3129,6 +3145,11 @@
         <source>Show playback progress</source>
         <extracomment>Description of a player shortcut.</extracomment>
         <translation>Показать ход воспроизведения</translation>
+    </message>
+    <message id="playerCommandEnd">
+        <source>Go to the end</source>
+        <extracomment>Description of a player shortcut.</extracomment>
+        <translation>Перейти к концу</translation>
     </message>
     <message id="settingsBackground">
         <source>Keep running when closed</source>

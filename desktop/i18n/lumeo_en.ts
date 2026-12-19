@@ -512,10 +512,25 @@
         <extracomment>On a press in ui/screens/settings/playback_section.dart</extracomment>
         <translation>On a press</translation>
     </message>
+    <message id="settingsAfterTwoHalfSeconds">
+        <source>After 2.5 s</source>
+        <extracomment>Delay preset in Play next episode settings.</extracomment>
+        <translation>After 2.5 s</translation>
+    </message>
     <message id="settingsAfterFiveSeconds">
         <source>After 5 s</source>
         <extracomment>After 5 s in ui/screens/settings/playback_section.dart</extracomment>
         <translation>After 5 s</translation>
+    </message>
+    <message id="settingsAdvancedKeys">
+        <source>Advanced player keys</source>
+        <extracomment>Settings › Shortcuts: switch for all of mpv's default keyboard shortcuts.</extracomment>
+        <translation>Advanced player keys</translation>
+    </message>
+    <message id="settingsAdvancedKeysHint">
+        <source>All of mpv’s keys, including brightness, zoom and subtitle delay.</source>
+        <extracomment>Settings › Shortcuts: hint under Advanced player keys.</extracomment>
+        <translation>All of mpv’s keys, including brightness, zoom and subtitle delay.</translation>
     </message>
     <message id="settingsPlayNextEpisodeAfter">
         <source>Play the next episode after</source>
@@ -951,13 +966,10 @@
             <numerusform>%n s</numerusform>
         </translation>
     </message>
-    <message id="settingsAfterSeconds" numerus="yes">
-        <source>After %n s</source>
-        <extracomment>Delay option in Play next episode settings. (%n count)</extracomment>
-        <translation>
-            <numerusform>After %n s</numerusform>
-            <numerusform>After %n s</numerusform>
-        </translation>
+    <message id="settingsAfterSeconds">
+        <source>After %1 s</source>
+        <extracomment>Delay option in Play next episode settings. (%1 seconds, with at most one decimal)</extracomment>
+        <translation>After %1 s</translation>
     </message>
     <message id="settingsTimelinePreviewsHint">
         <source>Frames over the seek bar, from a second player on the same file.</source>
@@ -2780,6 +2792,11 @@
         <extracomment>Own shortcut action shown in player shortcuts list.</extracomment>
         <translation>Fullscreen</translation>
     </message>
+    <message id="playerShortcutNextEpisode">
+        <source>Next episode</source>
+        <extracomment>Own shortcut action in player shortcuts list.</extracomment>
+        <translation>Next episode</translation>
+    </message>
     <message id="playerSizeS">
         <source>S</source>
         <extracomment>Small subtitle size button.</extracomment>
@@ -3095,6 +3112,11 @@
         <source>Show playback progress</source>
         <extracomment>Description of a player shortcut.</extracomment>
         <translation>Show playback progress</translation>
+    </message>
+    <message id="playerCommandEnd">
+        <source>Go to the end</source>
+        <extracomment>Description of a player shortcut.</extracomment>
+        <translation>Go to the end</translation>
     </message>
     <message id="settingsBackground">
         <source>Keep running when closed</source>

@@ -4,14 +4,19 @@ import QtQuick
 import QtQuick.Layouts
 import Lumeo
 
-// The player's keys, read from mpv and ours, not edited here: mpv owns them.
+// The player's keys, read from mpv and ours, not edited here: mpv owns them,
+// and one switch keeps mpv's niche single-key bindings out of the way.
 SettingsBlock {
     id: block
 
+    required property var settings
+
     property bool all
 
+    readonly property var current: Preferences.current
+    readonly property bool advanced: current.advancedKeys ?? false
     readonly property var lines: MpvFacts.answered
-        ? MpvFacts.shortcutLines(Preferences.current.seekStep ?? 5, all) : []
+        ? MpvFacts.shortcutLines(current.seekStep ?? 5, all, advanced) : []
     // Two columns where there is room for them.
     readonly property int columns: width < 560 ? 1 : 2
 
@@ -20,6 +25,17 @@ SettingsBlock {
 
     SettingsCard {
         Item { width: 1; height: 4 }
+        SettingRow {
+            label: qsTrId("settingsAdvancedKeys")
+            hint: qsTrId("settingsAdvancedKeysHint")
+
+            SettingSwitch {
+                objectName: "advancedKeys"
+                label: qsTrId("settingsAdvancedKeys")
+                checked: block.advanced
+                onToggled: block.settings.set(block.section, "advancedKeys", checked)
+            }
+        }
         Text {
             visible: !MpvFacts.answered
             width: parent.width
@@ -111,6 +127,7 @@ SettingsBlock {
             text: block.all ? qsTrId("settingsFewerKeys") : qsTrId("settingsAllPlayerKeys")
             onClicked: block.all = !block.all
         }
+        ErrorRow { message: block.settings.errorIn(block.section) }
         Item { width: 1; height: 16 }
     }
 }

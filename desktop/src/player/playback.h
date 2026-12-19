@@ -277,6 +277,9 @@ private:
   double m_closedLength = 0;
   QTimer m_finishLimit;
 
-  // The arrows' step, once our section is defined with it.
+  // The arrows' step and whether mpv's advanced keys are on, once our
+  // section is defined with them.
+  bool m_bindingsDefined = false;
   int m_seekStep = 0;
+  bool m_advancedKeys = false;
 };
