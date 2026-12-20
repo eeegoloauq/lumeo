@@ -135,13 +135,28 @@ Item {
         function test_systemMediaSessionControlsTheFilmAndGoesOnClose() {
             if (Qt.platform.os !== "linux")
                 skip("MPRIS is a Linux desktop protocol")
+            const posterUrl = String(fakeCore.address).replace(/\/$/, "") + "/api/v1/artwork/poster"
+            fakeCore.answer("GET", "/api/v1/items/tt0063350", 200,
+                            { id: "tt0063350", title: "Nosferatu", poster: posterUrl, episodes: [] })
             verify(!mediaReply("get", "PlaybackStatus").ok)
             playing()
             tryCompare(player.playback, "systemMediaKeys", true)
-            const metadata = mediaReply("get", "Metadata")
-            verify(metadata.ok)
+            let metadata
+            tryVerify(() => {
+                metadata = mediaReply("get", "Metadata")
+                return metadata.ok && !!metadata.value["mpris:artUrl"]
+            }, 5000, "local artwork published")
             compare(metadata.value["xesam:title"], "Nosferatu")
+            compare(metadata.value["xesam:artist"], undefined)
+            compare(metadata.value["xesam:album"], undefined)
             verify(metadata.value["mpris:length"] > 0)
+            const artUrl = metadata.value["mpris:artUrl"]
+            verify(artUrl.startsWith("file://"), artUrl)
+            const info = disk.imageInfo(artUrl)
+            verify(info.exists, JSON.stringify(info))
+            compare(info.format, "jpeg")
+            compare(info.width, 240)
+            compare(info.height, 240)
 
             verify(mediaReply("command", "PlayPause").ok)
             tryCompare(player.mpv, "paused", true)
@@ -152,6 +167,41 @@ Item {
             verify(mediaReply("command", "Stop").ok)
             tryCompare(closed, "count", 1)
             verify(!mediaReply("get", "PlaybackStatus").ok)
+            verify(!disk.imageInfo(artUrl).exists, "artwork cleaned up on close")
+        }
+
+        function test_systemMediaSessionReportsSeriesEpisodeMetadata() {
+            if (Qt.platform.os !== "linux")
+                skip("MPRIS is a Linux desktop protocol")
+            const posterUrl = String(fakeCore.address).replace(/\/$/, "") + "/api/v1/artwork/poster"
+            const answer = fakeCore.read("download.json")
+            answer.id = "e1"
+            answer.itemId = "tt0903747"
+            answer.season = 1
+            answer.episode = 1
+            answer.ready = true
+            fakeCore.answer("GET", "/api/v1/downloads/e1", 200, answer)
+            fakeCore.answer("GET", "/api/v1/items/tt0903747", 200,
+                            { id: "tt0903747", title: "Breaking Bad", poster: posterUrl,
+                              episodes: [{ season: 1, number: 1, title: "Pilot" }] })
+            fakeCore.answer("GET", "/api/v1/progress/tt0903747", 200, { entries: [] })
+            fakeCore.answer("PUT", "/api/v1/progress/tt0903747", 200, {})
+            player = createTemporaryObject(playerComponent, root, { downloadId: "e1", name: "Breaking Bad" })
+            player.playback.pollInterval = 50
+            closed.target = player
+            closed.clear()
+            tryVerify(() => player.mpv.hasPicture, 10000, "episode picture")
+            let metadata
+            tryVerify(() => {
+                metadata = mediaReply("get", "Metadata")
+                return metadata.ok && metadata.value["xesam:title"] === "Pilot"
+                    && !!metadata.value["mpris:artUrl"]
+            }, 5000, "episode metadata and artwork published")
+            compare(metadata.value["xesam:artist"], ["Breaking Bad"])
+            compare(metadata.value["xesam:album"], undefined)
+            verify(metadata.value["mpris:artUrl"].startsWith("file://"))
+            verify(mediaReply("command", "Stop").ok)
+            tryCompare(closed, "count", 1)
         }
 
         // The keys are mpv's: what they do is read back from mpv.

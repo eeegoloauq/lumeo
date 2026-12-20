@@ -13,8 +13,11 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
 #endif
+#include <QBuffer>
 #include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QImageReader>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -36,6 +39,16 @@ class Disk : public QObject {
 
 public:
   Q_INVOKABLE QStringList list(const QString &dir) const { return QDir(dir).entryList(QDir::Files); }
+  Q_INVOKABLE QVariantMap imageInfo(const QString &url) const {
+    const QString path = QUrl(url).toLocalFile();
+    if (path.isEmpty() || !QFile::exists(path))
+      return {{"exists", false}};
+    QImageReader reader(path);
+    const QByteArray format = reader.format();
+    const QImage image = reader.read();
+    return {{"exists", !image.isNull()}, {"width", image.width()}, {"height", image.height()},
+            {"format", QString::fromLatin1(format)}};
+  }
 };
 
 #ifdef Q_OS_LINUX
@@ -153,6 +166,14 @@ public slots:
     if (!identity.open(QIODevice::ReadOnly))
       qFatal("no test certificate");
     Pins::add(own->address(), QSslCertificate(identity.readAll()));
+    // A vertical poster as the core serves it over HTTP: MPRIS turns it into a square local JPEG.
+    QImage poster(240, 360, QImage::Format_ARGB32);
+    poster.fill(QColor(30, 80, 140, 200));
+    QByteArray posterBytes;
+    QBuffer posterBuffer(&posterBytes);
+    posterBuffer.open(QIODevice::WriteOnly);
+    poster.save(&posterBuffer, "PNG");
+    fake->file("/api/v1/artwork/poster", posterBytes, "image/png");
     // A subtitle as the core serves one from the database, converted.
     fake->file("/api/v1/subtitles/ru", "1\n00:00:00,000 --> 00:00:20,000\nRussian\n", "text/plain");
     installTranslations(QLocale(QLocale::English));

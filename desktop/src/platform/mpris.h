@@ -2,9 +2,13 @@
 
 #include <QDBusAbstractAdaptor>
 #include <QDBusObjectPath>
+#include <QNetworkAccessManager>
+#include <QPointer>
+#include <QTemporaryDir>
 #include <QVariantMap>
 
 class Playback;
+class QNetworkReply;
 
 class MprisRoot : public QDBusAbstractAdaptor {
   Q_OBJECT
@@ -82,6 +86,9 @@ signals:
 private:
   void schedule();
   void refresh();
+  void updateArtwork(const QString &sourceUrl);
+  void clearArtwork();
+  void artworkFetched();
   bool registerService();
   void unregisterService(bool updatePlayback = true);
   QDBusObjectPath trackId() const;
@@ -90,6 +97,12 @@ private:
   QObject *m_object;
   QString m_service;
   QVariantMap m_published;
+  QNetworkAccessManager m_network;
+  QTemporaryDir m_artworkDir;
+  QPointer<QNetworkReply> m_artworkReply;
+  QString m_artworkSource;
+  QString m_artworkPath;
+  QString m_artworkFile;
   quint64 m_track = 0;
   int m_trailer = -1;
   bool m_queued = false;

@@ -565,7 +565,7 @@ The active player publishes a system media session through MPRIS on Linux and
 System Media Transport Controls on Windows. The desktop reads the title, artwork
 and timeline from it. Media keys use the player's playback and episode actions,
 including while the window is minimised. Closing the player withdraws the
-session. The artwork address uses the core's tokenless artwork route.
+session. On Linux, MPRIS fetches the artwork (including pinned TLS cores and WebP), center-crops it to a square JPEG in a private temporary directory, publishes it as a `file://` URL, and reports the series title as `xesam:artist` for named episodes so compact media widgets avoid `Unknown artist` and duplicate lines. On Windows, SMTC uses the core's tokenless artwork route.
 
 The Windows adapter attaches to the top-level window through WinRT. Its source
 file uses a pinned set of generated MinGW-w64 WinRT headers because the SDK
