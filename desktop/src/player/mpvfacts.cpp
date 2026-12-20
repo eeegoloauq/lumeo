@@ -511,7 +511,7 @@ QStringList MpvFacts::ownBindings(int seekStep, bool stayOnTop, bool advanced) {
   // stay with a modifier, and the frame steps and the usual controls do.
   static const QStringList advancedOnlyKeys = {
       "1", "2", "3", "4", "5", "6", "7", "8", "*", "/", "<", ">", "@", "A", "BS", "DEL",
-      "E", "ENTER", "F", "F8", "F9", "G", "HOME", "J", "KP1", "KP2", "KP3", "KP4", "KP5",
+      "E", "ENTER", "F", "F8", "F9", "G", "J", "KP1", "KP2", "KP3", "KP4", "KP5",
       "KP6", "KP7", "KP8", "KP9", "KP_DIVIDE", "KP_MULTIPLY", "L", "MENU", "O", "P", "Q",
       "R", "S", "SHARP", "V", "W", "Z", "`", "b", "d", "e", "g", "i", "j", "l", "o", "p",
       "r", "t", "u", "w", "x", "z", "{", "}", "_", "?",
@@ -569,7 +569,7 @@ QVariantList MpvFacts::shortcutLines(int seekStep, bool all, bool advanced) cons
   // same, is read from the bindings; nothing about a key is written here.
   static const QStringList everyday = {
       "SPACE", "LEFT", "RIGHT", "Shift+LEFT", "Shift+RIGHT", "DOWN", "UP", "9", "0", "m",
-      "f", "F11", "c", "v", "[", "]", "s", "q", "ESC", "PGUP", "PGDWN", "END", ",", ".",
+      "f", "F11", "c", "v", "[", "]", "s", "q", "ESC", "PGUP", "PGDWN", "HOME", "END", ",", ".",
       "I",
   };
   return shortcuts(m_bindings + ownBindingList(seekStep, canStayOnTop(), advanced),

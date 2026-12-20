@@ -80,6 +80,7 @@ private slots:
   void nextEndAndTheFewKeys() {
     const QVariantList bindings = {
         binding("SPACE", "cycle pause"),
+        binding("HOME", "seek 0 absolute", "default", "seek to the start"),
         binding("1", "add contrast -1", "default", "adjust contrast"),
         binding("z", "add sub-delay -0.1"),
         binding("Shift+DOWN", "no-osd seek -5 exact", "default", "seek exactly 5 seconds backward"),
@@ -88,6 +89,7 @@ private slots:
     const QStringList off =
         lines(MpvFacts::shortcuts(bindings + MpvFacts::ownBindingList(5, false, false)));
     QVERIFY(off.contains("PgUp = Next episode"));
+    QVERIFY(off.contains("Home = Seek to the start"));
     QVERIFY(off.contains("End = Go to the end"));
     QVERIFY(off.contains("Space, Click = Pause or play"));
     QVERIFY(off.contains("Shift+↓ = Seek 5 seconds backward"));

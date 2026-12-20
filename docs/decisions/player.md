@@ -76,8 +76,8 @@ every viewer reaches for stay.
 What stays off Advanced player keys is mpv's own default set: the arrows
 (ours at `seekStep`, Shift with them for exact seeks, Up/Down for a minute),
 Space, `9`/`0` and the wheel for volume, `m`, `,`/`.`, `[`/`]`, `v`, `s`,
-`I`, PgDn for the previous chapter, PgUp for the next episode and End for the
-end of the file, plus every binding with a modifier and mpv's media, mouse
+`I`, PgDn for the previous chapter, PgUp for the next episode, Home for the
+start of the file and End for the end of the file, plus every binding with a modifier and mpv's media, mouse
 and wheel keys. PgUp starts the next episode at once whenever one is known,
 even before its card is offered (and over the credits it takes the card at
 once); with no next episode — a film or the last one — it is mpv's next
