@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QtQml/QQmlExtensionPlugin>
 #include <QtQuickTest>
+#include <clocale>
 
 Q_IMPORT_QML_PLUGIN(LumeoPlugin)
 
@@ -27,6 +28,7 @@ class Setup : public QObject {
 
 public slots:
   void applicationAvailable() {
+    std::setlocale(LC_NUMERIC, "C");
     qputenv("XDG_CONFIG_HOME", folders.filePath("config").toUtf8());
     qputenv("XDG_CACHE_HOME", folders.filePath("cache").toUtf8());
     qputenv("XDG_STATE_HOME", folders.filePath("state").toUtf8());
