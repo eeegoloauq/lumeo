@@ -71,6 +71,40 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.1.80~beta.4" date="2026-12-21" type="development">
+      <description>
+        <p>Added</p>
+        <p xml:lang="ru">Добавлено</p>
+        <ul>
+          <li>Rotating home hero banner with pagination dots.</li>
+          <li xml:lang="ru">Авторотация баннера на главной с индикаторами переключения.</li>
+          <li>Quality badges on the title page from the selected copy.</li>
+          <li xml:lang="ru">Бейджи качества на странице тайтла по выбранной копии.</li>
+        </ul>
+        <p>Improved</p>
+        <p xml:lang="ru">Улучшено</p>
+        <ul>
+          <li>Unified title hero with expandable overview, cast line, and resume progress button.</li>
+          <li xml:lang="ru">Единый баннер тайтла с раскрывающимся описанием, списком актёров и кнопкой продолжения с прогрессом.</li>
+          <li>Season dropdown and episode cards with inline titles and spoiler-safe synopses.</li>
+          <li xml:lang="ru">Выпадающий список сезонов и карточки серий с текстом внутри и описанием только для просмотренных и следующей серии.</li>
+          <li>Compact Continue watching cards with overlaid logo and progress bar.</li>
+          <li xml:lang="ru">Компактные карточки «Продолжить просмотр» с логотипом и полоской прогресса внутри.</li>
+          <li>Lighter hero scrim for brighter artwork and trailers.</li>
+          <li xml:lang="ru">Более светлое затемнение баннера для сохранения яркости обложек и трейлеров.</li>
+        </ul>
+        <p>Fixed</p>
+        <p xml:lang="ru">Исправлено</p>
+        <ul>
+          <li>Airing seasons staying listed in New episodes after missed weeks.</li>
+          <li xml:lang="ru">Отображение выходящих сезонов в «Новых сериях» после пропущенных недель.</li>
+          <li>Smoother wheel scrolling in player episode and track lists.</li>
+          <li xml:lang="ru">Плавная прокрутка колёсиком в списках серий и дорожек плеера.</li>
+          <li>Opening Coming up series on the next episode to watch.</li>
+          <li xml:lang="ru">Открытие сериалов из «Скоро» на следующей серии для просмотра.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.80~beta.3" date="2026-12-06" type="development">
       <description>
         <p>Fixed</p>
