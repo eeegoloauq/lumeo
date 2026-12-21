@@ -76,11 +76,11 @@ whose it is. It is an icon, not a character: the type is subset to Latin and
 Cyrillic and a ★ in the text is an empty box.
 
 New episodes are a shelf above the list, and ours rather than a calendar from
-a service that wants an account: the series the viewer follows whose next
-episode for them, the first after the furthest watched, came out in the last
-fortnight. A series with older episodes still to watch is behind, not new:
-a season airing while the viewer is in the one before is not news to them,
-and Continue watching already has it. Following is having the
+a service that wants an account: the series the viewer follows that had an
+episode come out in the last fortnight while the viewer's next episode, the
+first after the furthest watched, is in that same season. Missing a couple of
+weekly releases keeps the series on the shelf; falling behind by a season
+leaves it to Continue watching. Following is having the
 series on the list or having watched any of it — the series somebody is in
 the middle of are exactly the ones whose next episode they wait for, and
 asking them to add each one to a list first leaves the shelf empty for

@@ -175,6 +175,14 @@ func TestNewEpisodesOfFollowedSeries(t *testing.T) {
 				{Season: 1, Number: 9, Released: day(-1)},
 				{Season: 0, Number: 1, Released: day(-1)}, // a special
 			}},
+			// Missed two weekly releases of the airing season: still new while
+			// its latest episode is inside the fortnight, opening on the first.
+			"missed": {ID: "missed", Kind: catalog.KindSeries, Episodes: []catalog.Episode{
+				{Season: 6, Number: 3, Released: day(-25)},
+				{Season: 6, Number: 4, Released: day(-18)},
+				{Season: 6, Number: 5, Released: day(-11)},
+				{Season: 6, Number: 6, Released: day(-4)},
+			}},
 			// In season 1 while season 2 airs: behind, not new.
 			"behind": {ID: "behind", Kind: catalog.KindSeries, Episodes: []catalog.Episode{
 				{Season: 1, Number: 4, Released: day(-90)},
@@ -201,6 +209,7 @@ func TestNewEpisodesOfFollowedSeries(t *testing.T) {
 		list: []Entry{{ItemID: "listed"}, {ItemID: "film"}},
 		progress: []progress.Entry{
 			{ItemID: "watching", Season: 1, Episode: 8, Watched: true},
+			{ItemID: "missed", Season: 6, Episode: 3, Watched: true},
 			{ItemID: "behind", Season: 1, Episode: 4, Watched: true},
 			{ItemID: "caught", Season: 1, Episode: 1, Watched: true},
 			{ItemID: "skipped", Season: 1, Episode: 14, Watched: true},
@@ -210,7 +219,7 @@ func TestNewEpisodesOfFollowedSeries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new episodes: %v", err)
 	}
-	if len(got) != 2 {
+	if len(got) != 3 {
 		t.Fatalf("new episodes = %+v", got)
 	}
 	if got[0].Item.ID != "watching" || got[0].Episode.Number != 9 || got[0].Count != 1 {
@@ -218,6 +227,9 @@ func TestNewEpisodesOfFollowedSeries(t *testing.T) {
 	}
 	if got[1].Item.ID != "listed" || got[1].Episode.Number != 1 || got[1].Count != 2 || got[1].Item.Episodes != nil {
 		t.Errorf("second = %+v, want the listed series at E1, two out", got[1])
+	}
+	if got[2].Item.ID != "missed" || got[2].Episode.Season != 6 || got[2].Episode.Number != 4 || got[2].Count != 3 {
+		t.Errorf("third = %+v, want the missed series at S6E4, three out", got[2])
 	}
 }
 

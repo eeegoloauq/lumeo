@@ -188,13 +188,13 @@ type Shelved struct {
 	Count int `json:"count,omitempty"`
 }
 
-// NewEpisodes looks through the series the viewer follows for the ones they
-// had caught up with until an episode came out, the latest release first.
-// A series with older episodes still to watch is behind, not new: that is
-// Continue watching's, and a whole season out while the viewer is in the
-// one before is not news to them. It is our own query over the catalogue's
-// air dates rather than a calendar from somewhere else, so it needs no
-// account and no key.
+// NewEpisodes looks through the series the viewer follows for the ones with
+// an episode out in the last fortnight while the viewer's next episode is in
+// that same season, the latest release first. Missing a couple of weekly
+// releases keeps the series here; a series with older seasons still to watch
+// is behind, not new: that is Continue watching's. It is our own query over
+// the catalogue's air dates rather than a calendar from somewhere else, so it
+// needs no account and no key.
 func (s *Service) NewEpisodes(ctx context.Context) ([]Shelved, error) {
 	items, furthest, err := s.followed(ctx)
 	if err != nil {
@@ -206,7 +206,7 @@ func (s *Service) NewEpisodes(ctx context.Context) ([]Shelved, error) {
 		if item.Kind != catalog.KindSeries {
 			continue
 		}
-		var first *catalog.Episode
+		var first, latest *catalog.Episode
 		count := 0
 		for i := range item.Episodes {
 			e := &item.Episodes[i]
@@ -220,8 +220,11 @@ func (s *Service) NewEpisodes(ctx context.Context) ([]Shelved, error) {
 			if first == nil || after([2]int{first.Season, first.Number}, at) {
 				first = e
 			}
+			if latest == nil || later(*e, *latest) {
+				latest = e
+			}
 		}
-		if first == nil || now.Sub(first.Released) > recent {
+		if first == nil || latest == nil || first.Season != latest.Season || now.Sub(latest.Released) > recent {
 			continue
 		}
 		episode := *first
