@@ -26,6 +26,7 @@ Item {
         }
 
         function cleanup() {
+            fakeCore.answer("GET", "/api/v1/continue", 200, [])
             shell.destroy()
         }
 
@@ -201,6 +202,35 @@ Item {
             shell = shellComponent.createObject(window, { navigation: navigation })
             tryVerify(() => strip()?.count >= 20, 5000, "the shelf made again")
             tryVerify(() => strip().firstShown() === shown, 2000, "where it was: " + strip().firstShown())
+        }
+
+        // Continue watching overlays the title (logo fallback when absent) and
+        // a compact bar with episode and remaining minutes without "left".
+        function test_continueCardIsCompactInsideTheBackdrop() {
+            const show = fakeCore.read("items.json").find(item => item.kind === "series")
+            fakeCore.answer("GET", "/api/v1/continue", 200, [{
+                item: { id: show.id, kind: "series", title: show.title },
+                next: { season: 1, episode: 2, position: 600, duration: 2400, watched: false,
+                        updatedAt: "2026-09-01T00:00:00Z" },
+                updatedAt: "2026-09-01T00:00:00Z",
+            }])
+            let gone = false
+            shell.Component.destruction.connect(() => gone = true)
+            shell.destroy()
+            tryVerify(() => gone)
+            navigation = createTemporaryObject(navigationComponent, window)
+            shell = shellComponent.createObject(window, { navigation: navigation })
+            const strip = () => {
+                const row = findChild(shell, "shelf-/continue/")
+                return row ? findChild(row, "strip") : null
+            }
+            tryVerify(() => !!strip()?.itemAtIndex(0), 5000, "continue card")
+            const card = strip().itemAtIndex(0)
+            verify(findChild(card, "resumeTitle").visible, "text fallback when no logo")
+            compare(findChild(card, "resumeTitle").text, show.title)
+            verify(findChild(card, "resumeBar").visible, "short progress bar")
+            const where = findChild(card, "where").text
+            verify(where.includes("S1 E2") && where.includes("30") && !where.includes("left"), where)
         }
     }
 }
