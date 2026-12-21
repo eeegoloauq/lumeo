@@ -338,6 +338,27 @@ Item {
             tryCompare(findChild(shell, "titlePlay"), "text", "Play S1 E3")
         }
 
+        // Specials sit in their own strip below regular seasons and stay out
+        // of the season dropdown.
+        function test_specialsSitInTheirOwnStripBelowSeasons() {
+            const base = fakeCore.read("items.json").find(item => item.kind === "series")
+            const show = Object.assign({}, base, {
+                episodes: base.episodes.concat([{ season: 0, number: 1, title: "OVA 1" }])
+            })
+            fakeCore.answer("GET", "/api/v1/items/" + show.id, 200, show)
+            fakeCore.answer("GET", "/api/v1/progress/" + show.id, 200, {})
+            shell.open(show, false, null)
+            const specials = findChild(shell, "specials")
+            tryVerify(() => specials?.count === 1, 5000, "specials strip visible")
+            const button = findChild(shell, "seasonButton")
+            verify(waitForPolish(button.parent))
+            mouseClick(button)
+            const menu = findChild(shell, "seasonMenu")
+            tryVerify(() => menu.opened, 2000, "season menu open")
+            verify(!findChild(menu.contentItem, "season-0"), "no Specials in regular season dropdown")
+            menu.close()
+        }
+
         // Continue watching plays where watching goes on. The page passes
         // through season 0 as the title arrives, and that once started a special.
         function test_playFromContinueStartsTheNextEpisodeNotASpecial() {

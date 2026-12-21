@@ -28,11 +28,12 @@ ShellPage {
     readonly property var shown: about.status === Title.Ready ? about.item : page.item
     readonly property var episodes: about.item.episodes ?? []
     readonly property bool series: episodes.length > 0
-    // Specials come as season 0: offered, but not first.
-    readonly property var seasons: {
-        const all = [...new Set(episodes.map(e => e.season))].sort((a, b) => a - b)
-        return all.length > 1 && all[0] === 0 ? all.slice(1).concat([0]) : all
-    }
+    // Regular seasons go in the dropdown; specials (season 0) sit in their
+    // own strip below when regular seasons exist.
+    readonly property var regularSeasons: [...new Set(episodes.map(e => e.season))].filter(s => s > 0).sort((a, b) => a - b)
+    readonly property var specials: episodes.filter(e => e.season === 0)
+    readonly property bool hasSeparateSpecials: regularSeasons.length > 0 && specials.length > 0
+    readonly property var seasons: regularSeasons.length > 0 ? regularSeasons : (specials.length > 0 ? [0] : [])
     // The season shown, once one is picked from the dropdown; until then the
     // page opens where watching goes on.
     property int seasonPicked: -1
@@ -45,7 +46,8 @@ ShellPage {
         const at = page.at ?? about.opening
         return episodes.find(e => e.season === at.season && e.number === at.episode) ?? null
     }
-    readonly property int season: seasonPicked >= 0 ? seasonPicked : resumed?.season ?? seasons[0] ?? 0
+    readonly property int season: seasonPicked >= 0 ? seasonPicked
+                                : (resumed && (resumed.season > 0 || !hasSeparateSpecials) ? resumed.season : seasons[0] ?? 0)
     readonly property var inSeason: episodes.filter(e => e.season === season)
     // The one episode the hero plays and lists badges/copies for: where
     // watching goes on, else the first aired episode.
@@ -389,12 +391,14 @@ ShellPage {
 
                 TintButton {
                     objectName: "trailerSound"
+                    filled: true
                     glyph: parent.trailerClip?.muted ?? true ? "volume_off" : "volume_up"
                     tip: parent.trailerClip?.muted ?? true ? qsTrId("itemTrailerSoundOn") : qsTrId("itemTrailerSoundOff")
                     onClicked: parent.trailerClip.set("mute", !parent.trailerClip.muted)
                 }
                 TintButton {
                     objectName: "trailerFullscreen"
+                    filled: true
                     glyph: "fullscreen"
                     tip: qsTrId("playerFullscreen")
                     onClicked: page.playTrailers(parent.trailerClip.position)
@@ -764,6 +768,108 @@ ShellPage {
                 }
             }
             Item { width: 1; height: 24 }
+
+            // Specials sit in their own strip below regular seasons so they
+            // stay discoverable without cluttering the season dropdown.
+            Column {
+                id: specialsBlock
+                objectName: "specialsBlock"
+                width: parent.width
+                visible: page.hasSeparateSpecials
+
+                Item {
+                    x: Tokens.gutter
+                    width: parent.width - 2 * Tokens.gutter
+                    height: 54
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTrId("itemSpecials")
+                        color: Tokens.text
+                        font.family: Tokens.fontSans
+                        font.pixelSize: Tokens.textShelf
+                        font.weight: Font.DemiBold
+                    }
+
+                    DownloadButton {
+                        objectName: "specialsDownload"
+                        readonly property var out: page.specials.filter(e => !page.upcoming(e))
+                        readonly property var rows: {
+                            const rows = {}
+                            for (const d of Downloads.all)
+                                if (d.itemId === page.item.id && d.season === 0 && d.state !== "failed")
+                                    rows[d.episode] = d
+                            return rows
+                        }
+                        readonly property int have: out.filter(e => rows[e.number]?.state === "done").length
+                        readonly property bool queued: about.queueing
+                                                       || Object.values(rows).some(d => d.state === "active")
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        visible: out.length > 0
+                        done: have === out.length
+                        fraction: !queued ? -1 : out.map(e => {
+                            const d = rows[e.number]
+                            if (!d)
+                                return 0
+                            if (d.state === "done")
+                                return 1
+                            return d.progress?.total > 0 ? d.progress.completed / d.progress.total : 0
+                        }).reduce((a, b) => a + b, 0) / out.length
+                        tip: done ? qsTrId("itemDownloadOnDisk").arg(qsTrId("itemSpecials"))
+                           : queued ? qsTrId("itemDownloadProgress").arg(qsTrId("itemSpecials")).arg(have).arg(out.length)
+                           : have > 0 ? qsTrId("itemDownloadRest").arg(qsTrId("itemSpecialsDownload"))
+                           : qsTrId("itemDownloadNamed").arg(qsTrId("itemSpecialsDownload"))
+                        onClicked: {
+                            block.trouble = ""
+                            about.downloadSeason(out)
+                        }
+                    }
+                }
+
+                Strip {
+                    id: specialsStrip
+                    objectName: "specials"
+                    width: parent.width
+                    height: Math.round(300 * 9 / 16) + 4
+                    topMargin: 2
+                    spacing: 14
+                    model: page.hasSeparateSpecials ? page.specials : []
+
+                    delegate: EpisodeCard {
+                        id: specialCard
+                        required property int index
+                        required property var modelData
+                        readonly property var entry: page.entryOf(specialCard.modelData)
+
+                        episode: specialCard.modelData
+                        current: page.same(specialCard.modelData, page.current)
+                        runtime: page.shown.runtime ?? ""
+                        focusPolicy: specialCard.index === 0 ? Qt.TabFocus : Qt.NoFocus
+                        stills: Preferences.current.episodeArtwork ?? "show"
+                        watched: specialCard.entry?.watched ?? false
+                        bar: specialCard.entry?.position > 0 && specialCard.entry.duration > 0
+                             ? specialCard.entry.position / specialCard.entry.duration : 0
+                        markKey: page.item.id + "/0/" + specialCard.modelData.number
+                        frame: EpisodeFrames.revision >= 0 ? EpisodeFrames.of(markKey) : ""
+                        unreachable: copies.unreachable && !specialCard.onDisk
+                        ListView.onPooled: focus = false
+                        onPlayed: page.playEpisode(specialCard.modelData)
+                        onMenu: at => TitleActions.ask({
+                            item: page.item, episode: specialCard.modelData, page: "title",
+                            source: specialCard, x: at.x, y: at.y,
+                            play: () => page.playEpisode(specialCard.modelData),
+                        })
+                        onStep: by => {
+                            const to = specialCard.index + by
+                            if (to >= 0 && to < page.specials.length) {
+                                specialsStrip.positionViewAtIndex(to, ListView.Contain)
+                                specialsStrip.itemAtIndex(to)?.forceActiveFocus(Qt.TabFocusReason)
+                            }
+                        }
+                    }
+                }
+                Item { width: 1; height: 24 }
+            }
         }
     }
 

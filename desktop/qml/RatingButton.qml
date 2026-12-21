@@ -33,18 +33,24 @@ AbstractButton {
 
     background: Rectangle {
         radius: height / 2
-        color: button.down ? Qt.lighter(Tokens.tint, 1.4) : button.hovered ? Qt.lighter(Tokens.tint, 1.2) : Tokens.tint
+        color: button.down ? Tokens.tint : button.hovered ? Tokens.hover : "transparent"
         border.width: button.visualFocus ? 2 : 0
         border.color: Theme.accent
     }
     contentItem: Item {
-        Glyph { anchors.centerIn: parent; visible: !button.scored; glyph: "star_border"; size: 20 }
+        Glyph {
+            anchors.centerIn: parent
+            visible: !button.scored
+            glyph: "star_border"
+            size: 20
+            color: button.hovered ? Tokens.text : Tokens.dim
+        }
         Row {
             id: row
             anchors.centerIn: parent
             visible: button.scored
             spacing: 4
-            Glyph { anchors.verticalCenter: parent.verticalCenter; glyph: "star"; size: 16 }
+            Glyph { anchors.verticalCenter: parent.verticalCenter; glyph: "star"; size: 16; color: Tokens.text }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Number(button.score).toLocaleString(Qt.locale(), "f", 0)

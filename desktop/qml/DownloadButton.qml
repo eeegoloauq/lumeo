@@ -30,7 +30,7 @@ AbstractButton {
 
     background: Rectangle {
         radius: width / 2
-        color: button.down ? Qt.lighter(Tokens.tint, 1.4) : Tokens.tint
+        color: button.down ? Tokens.tint : button.enabled && hover.hovered ? Tokens.hover : "transparent"
         border.width: button.visualFocus ? 2 : 0
         border.color: Theme.accent
     }
@@ -40,6 +40,7 @@ AbstractButton {
             visible: !button.done && !button.running
             glyph: "download"
             size: 20
+            color: hover.hovered ? Tokens.text : Tokens.dim
         }
         Rectangle {
             anchors.centerIn: parent

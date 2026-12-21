@@ -302,8 +302,12 @@ episode nine, and a season of sixty made the page unusable; a strip holds the
 whole season within one movement and leaves the rest of the page where it was.
 Seasons switch from a compact dropdown (`Season 1 ⌄`) above the strip rather
 than a wide row of tabs, keeping the header quiet and leaving the season
-download control beside it. The dropdown keeps right-click and keyboard menu
-access for marking a season watched or downloading it.
+download control beside it. Only regular seasons go in the dropdown; specials
+(season 0) sit in their own strip below the season strip when regular seasons
+exist, so they stay discoverable without mixing story seasons and extras. A
+title with only specials shows them as the main strip. The dropdown keeps
+right-click and keyboard menu access for marking a season watched or
+downloading it.
 
 The hero keeps one Play button for movies and series alike: it plays the film,
 the first aired episode, or where watching goes on (resume / next unwatched).
