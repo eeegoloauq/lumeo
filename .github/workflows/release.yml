@@ -34,8 +34,8 @@ jobs:
     # glibc it runs on.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: core/go.mod
           cache: false
@@ -44,7 +44,7 @@ jobs:
       # SDL3, built in by build-dist.sh, finds a gamepad through udev.
       - name: build dependencies
         timeout-minutes: 10
-        uses: eeegoloauq/.github/actions/apt-install@main
+        uses: eeegoloauq/.github/actions/apt-install@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
         with:
           packages: >-
             cmake ninja-build pkg-config
@@ -53,7 +53,7 @@ jobs:
         run: echo "CMAKE_PREFIX_PATH=$(packaging/install-qt.sh)" >> "$GITHUB_ENV"
       - name: build
         run: packaging/build-dist.sh "${GITHUB_REF_NAME#v}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tarball
           path: dist/*.tar.gz
@@ -66,14 +66,14 @@ jobs:
     # fails review the first time anyone looks at it.
     container: fedora:46
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: dnf install -y rpm-build desktop-file-utils appstream tar python3
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tarball
           path: dist
       - run: packaging/build-rpm.sh "${GITHUB_REF_NAME#v}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rpm
           path: dist/rpmbuild/RPMS/**/*.rpm
@@ -84,8 +84,8 @@ jobs:
     # Arch's own container, for makepkg and the compression it expects.
     container: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tarball
           path: dist
@@ -94,7 +94,7 @@ jobs:
           useradd -m builder
           chown -R builder .
           su builder -c "packaging/build-arch.sh '${GITHUB_REF_NAME#v}'"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: arch
           path: dist/*.pkg.tar.zst
@@ -106,8 +106,8 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: core/go.mod
           cache: false
@@ -122,7 +122,7 @@ jobs:
           echo 'C:\Program Files (x86)\Inno Setup 6' >> "$GITHUB_PATH"
           echo "CMAKE_PREFIX_PATH=$(cygpath -m "$qt")" >> "$GITHUB_ENV"
       - run: packaging/build-windows.sh "${GITHUB_REF_NAME#v}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows
           path: dist/*.exe
@@ -136,8 +136,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
       - name: collect
@@ -149,16 +149,16 @@ jobs:
       # The tag message is the headline; the items are the release's in the
       # AppStream file, and the generated commit list follows them.
       - id: headline
-        uses: eeegoloauq/.github/actions/tag-release-notes@main
+        uses: eeegoloauq/.github/actions/tag-release-notes@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
         with:
           mode: subject
           output: ${{ runner.temp }}/subject.md
       - id: notes
-        uses: eeegoloauq/.github/actions/appstream-notes@main
+        uses: eeegoloauq/.github/actions/appstream-notes@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
         with:
           metainfo: packaging/io.github.eeegoloauq.lumeo.metainfo.xml
           headline-file: ${{ steps.headline.outputs.path }}
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           files: dist/*
           body_path: ${{ steps.notes.outputs.path }}
@@ -168,12 +168,12 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
       # A beta outlives nothing newer: the one just published replaces the
       # betas before it, and a release its own. Their tags stay in git.
-      - uses: eeegoloauq/.github/actions/prune-prereleases@main
+      - uses: eeegoloauq/.github/actions/prune-prereleases@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
 
   # The tag's server image, pushed to GHCR once the release is published.
   image:
     needs: publish
-    uses: eeegoloauq/.github/.github/workflows/ghcr-publish.yml@main
+    uses: eeegoloauq/.github/.github/workflows/ghcr-publish.yml@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
     with:
       image: ghcr.io/${{ github.repository_owner }}/lumeo-core
       context: core
