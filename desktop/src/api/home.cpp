@@ -212,6 +212,29 @@ void Home::refreshProgress() {
               });
 }
 
+void Home::setHeroIndex(int index) {
+  if (m_heroes.isEmpty())
+    return;
+  const int next = std::clamp(index, 0, int(m_heroes.size()) - 1);
+  if (next == m_heroIndex)
+    return;
+  setHero(next);
+  emit heroChanged();
+}
+
+void Home::nextHero() {
+  if (m_heroes.size() < 2)
+    return;
+  setHero((m_heroIndex + 1) % int(m_heroes.size()));
+  emit heroChanged();
+}
+
+void Home::setHero(int index) {
+  m_heroIndex = index;
+  m_heroMap = index >= 0 && index < m_heroes.size() ? m_heroes[index].toObject().toVariantMap()
+                                                    : QVariantMap();
+}
+
 void Home::settle() {
   if (!m_progressHere || !m_leadHere)
     return;
@@ -224,15 +247,19 @@ void Home::settle() {
     m_retired.append(m_lead);
 
   QJsonArray rest = m_leadPage;
-  m_hero = {};
+  m_heroes = {};
   if (!rest.isEmpty()) {
     // Never the title that opens the shelf underneath: the same poster twice
-    // in a row reads as a bug even when it is not one.
+    // in a row reads as a bug even when it is not one. Keep up to five titles
+    // for the rotating banner.
     const qsizetype from = rest.size() > 1 ? 1 : 0;
     const int choices = int(std::min<qsizetype>(10, rest.size() - from));
     const qsizetype pick = from + QRandomGenerator::global()->bounded(choices);
-    m_hero = rest.takeAt(pick).toObject();
+    m_heroes.append(rest.takeAt(pick));
+    for (qsizetype i = 0; i < rest.size() && m_heroes.size() < 5; ++i)
+      m_heroes.append(rest[i]);
   }
+  setHero(0);
   QList<Shelf *> catalogue;
   for (qsizetype i = 0; i < m_specs.size(); ++i)
     catalogue.append(new Shelf(m_core, m_specs[i].first, m_specs[i].second,
@@ -242,7 +269,7 @@ void Home::settle() {
 
   // A title part-way through is content, and goes first
   // (decisions/interface.md).
-  if (!m_hero.isEmpty()) {
+  if (!m_heroes.isEmpty()) {
     m_lead = progress ? progress : catalogue.takeFirst();
     m_shelves = catalogue;
   } else {
@@ -253,4 +280,5 @@ void Home::settle() {
   }
   m_status = m_shelves.isEmpty() && !m_lead ? Empty : Ready;
   emit changed();
+  emit heroChanged();
 }

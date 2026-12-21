@@ -72,6 +72,27 @@ private slots:
       QVERIFY2(!request.contains("/api/v1/items/"), qPrintable(request));
   }
 
+  void heroRotationChangesOnlyTheHeroWithoutRebuildingShelves() {
+    Home home(core.get());
+    QTRY_COMPARE(home.status(), Home::Ready);
+    QVERIFY(home.heroCount() > 1);
+    const QString first = home.hero()["id"].toString();
+    Shelf *lead = home.lead();
+    QSignalSpy changedSpy(&home, &Home::changed);
+    QSignalSpy heroSpy(&home, &Home::heroChanged);
+
+    home.nextHero();
+    QCOMPARE(home.heroIndex(), 1);
+    QVERIFY(home.hero()["id"].toString() != first);
+    QCOMPARE(home.lead(), lead);
+    QCOMPARE(changedSpy.count(), 0);
+    QCOMPARE(heroSpy.count(), 1);
+
+    home.setHeroIndex(0);
+    QCOMPARE(home.hero()["id"].toString(), first);
+    QCOMPARE(changedSpy.count(), 0);
+  }
+
   void watchProgressIsTheShelfOverTheHeroOnlyWhenThereIsAny() {
     fake->answer("GET", "/api/v1/continue", 200, QJsonArray{progress("tt0013442")});
     Home home(core.get());

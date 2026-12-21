@@ -232,5 +232,25 @@ Item {
             const where = findChild(card, "where").text
             verify(where.includes("S1 E2") && where.includes("30") && !where.includes("left"), where)
         }
+
+        // The hero banner rotates with dots without rebuilding the shelves.
+        function test_heroDotsSwitchAndRotateHero() {
+            const dots = findChild(shell, "heroDots")
+            tryVerify(() => dots?.visible, 2000, "hero dots visible")
+            const first = findChild(shell, "home").home.hero.id
+            const dot1 = findChild(dots, "heroDot-1")
+            mouseMove(dot1)
+            mouseClick(dot1)
+            verify(findChild(shell, "home").home.hero.id !== first, "dot switched hero")
+            compare(findChild(shell, "home").home.heroIndex, 1)
+
+            const homePage = findChild(shell, "home")
+            homePage.heroInterval = 20
+            // Pointer hovering the hero pauses rotation; leaving resumes it.
+            wait(60)
+            compare(homePage.home.heroIndex, 1)
+            mouseMove(shell, 10, shell.height - 10)
+            tryVerify(() => homePage.home.heroIndex !== 1, 2000, "timer rotated hero")
+        }
     }
 }

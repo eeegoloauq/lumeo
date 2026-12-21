@@ -90,8 +90,11 @@ class Home : public QObject, public QQmlParserStatus {
   // Why the catalogues could not be listed.
   Q_PROPERTY(QString error READ error NOTIFY changed)
   // A title from the catalogue row, which carries everything the banner
-  // shows; empty when there is none to show.
-  Q_PROPERTY(QVariantMap hero READ hero NOTIFY changed)
+  // shows; empty when there is none to show. Separate notify so rotating the
+  // hero does not rebuild the shelves.
+  Q_PROPERTY(QVariantMap hero READ hero NOTIFY heroChanged)
+  Q_PROPERTY(int heroCount READ heroCount NOTIFY changed)
+  Q_PROPERTY(int heroIndex READ heroIndex WRITE setHeroIndex NOTIFY heroChanged)
   // Watch progress when there is any, otherwise the shelf the hero came
   // from; none without a hero.
   Q_PROPERTY(Shelf *lead READ lead NOTIFY changed)
@@ -110,7 +113,10 @@ public:
 
   Status status() const { return m_status; }
   QString error() const { return m_error; }
-  QVariantMap hero() const { return m_hero.toVariantMap(); }
+  QVariantMap hero() const { return m_heroMap; }
+  int heroCount() const { return int(m_heroes.size()); }
+  int heroIndex() const { return m_heroIndex; }
+  void setHeroIndex(int index);
   Shelf *lead() const { return m_lead; }
   QList<Shelf *> shelves() const { return m_shelves; }
 
@@ -118,17 +124,23 @@ public:
   Q_INVOKABLE void load();
   // Asks for watch progress again, which a film watched since has moved.
   Q_INVOKABLE void refreshProgress();
+  // Advances the rotating hero banner to the next candidate.
+  Q_INVOKABLE void nextHero();
 
 signals:
   void changed();
+  void heroChanged();
 
 private:
   void settle();
+  void setHero(int index);
 
   Core *m_core = nullptr;
   Status m_status = Loading;
   QString m_error;
-  QJsonObject m_hero;
+  QJsonArray m_heroes;
+  int m_heroIndex = 0;
+  QVariantMap m_heroMap;
   Shelf *m_lead = nullptr;
   QList<Shelf *> m_shelves;
   // The last load's, still drawn by delegates on their way out.

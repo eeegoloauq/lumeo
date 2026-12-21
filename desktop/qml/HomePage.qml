@@ -24,6 +24,8 @@ ShellPage {
     // Where the type starts, under the bar that floats over the page.
     readonly property real barClearance: 90
 
+    // How often the hero banner advances while visible and idle; tests shorten it.
+    property int heroInterval: 10000
     readonly property bool heroShown: page.home.status === Home.Ready && page.home.hero.id !== undefined
 
     // Where the keyboard is among the stops Up and Down move through: the
@@ -188,6 +190,21 @@ ShellPage {
                     url: hero.item.background ?? ""
                 }
 
+                HoverHandler { id: heroHover }
+
+                // Stops ticking while hidden, unfocused, scrolled past or hovered.
+                Timer {
+                    objectName: "heroRotate"
+                    interval: page.heroInterval
+                    repeat: true
+                    running: page.home.heroCount > 1
+                             && page.visible
+                             && page.Window.active
+                             && list.contentY - list.originY < banner.height / 2
+                             && !heroHover.hovered
+                    onTriggered: page.home.nextHero()
+                }
+
                 Column {
                     id: words
                     x: Tokens.gutter
@@ -218,6 +235,38 @@ ShellPage {
                             text: qsTrId("homeMoreInfo")
                             onClicked: page.open(hero.item, false)
                             onActiveFocusChanged: if (activeFocus) page.stop = 0
+                        }
+                    }
+                }
+
+                // Minimal pagination dots to jump directly between hero titles.
+                Row {
+                    id: dots
+                    objectName: "heroDots"
+                    visible: page.home.heroCount > 1
+                    anchors { right: parent.right; rightMargin: Tokens.gutter; bottom: parent.bottom; bottomMargin: 138 }
+                    spacing: 8
+
+                    Repeater {
+                        model: page.home.heroCount
+
+                        Rectangle {
+                            id: dot
+                            required property int index
+                            objectName: "heroDot-" + index
+                            readonly property bool active: index === page.home.heroIndex
+                            width: active ? 18 : 6
+                            height: 6
+                            radius: 3
+                            color: Tokens.text
+                            opacity: active ? 0.95 : 0.4
+
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -4
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.home.heroIndex = dot.index
+                            }
                         }
                     }
                 }
