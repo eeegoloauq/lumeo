@@ -115,21 +115,34 @@ a hero leaves — and a ratio would fight all three.
 
 The banner's height is derived, not chosen. A share of the window — it was
 62% for an afternoon — is a number that happens to look right on the screen it
-was picked on, and the promise this page makes is not about a share: it is
-that opening a title lands you on something to choose from rather than on a
-poster and a scrollbar. So the banner is what the screen has left over above
-the block that has to stay visible under it — on a series the row of seasons,
-the line about the current episode and a whole card of the strip; on the home
-screen one entire shelf, label and posters. Every number in those blocks is
-asked of the item that draws it, so changing the episode card moves the
-banner and nothing has to be re-tuned.
+was picked on, and the promise this page makes is not about a share: on Home,
+opening the app lands you on something to choose from rather than on a poster
+and a scrollbar, so the banner is what the screen has left over above one
+entire shelf, label and posters. Every number in that block is asked of the
+item that draws it, so changing the shelf moves the banner and nothing has to
+be re-tuned. On a film or series page, the unified Play button already sits
+inside the hero and most visits press it directly, so the hero fills the
+window: the full height for a film, and the window less the season header row
+for a series, leaving `Season 1 ⌄` cleanly in view at the bottom edge so the
+page never presents a false floor while keeping the banner large and
+consistent with a film's. Scrolling down reveals the episode strip.
 
-Two numbers stay chosen, because they cannot be derived from anything: a floor,
-below which a banner stops being a picture, and a ceiling, above which the page
-it heads becomes a screen with nothing on it to pick. The ceiling is what
-governs a film, which has nothing under its banner at all until the list of
-copies is asked for. Every hero in every design system has both bounds; what it
-should not have is a percentage somebody liked.
+Two numbers stay chosen for Home, because they cannot be derived from anything:
+a floor, below which a banner stops being a picture, and a ceiling, above which
+the page it heads becomes a screen with nothing on it to pick. A film or series
+page keeps the floor alone. Every hero in every design system has both bounds;
+what it should not have is a percentage somebody liked.
+
+On top of the artwork, the scrim stays as light as arbitrary artwork allows.
+Curated catalogues can drop the wash almost entirely because their hero frames
+are chosen with dark lower corners; Cinemeta and Metahub return bright skies,
+busy posters, and trailers whose frames cut to white, so white type still
+needs a soft fall along the bottom edge and under the bar. It does not need a
+heavy dark slab across half the frame or a dim down the right side: the scrim
+backs only the corner where the type sits and the seam into the page, keeping
+both artwork and trailer close to their original brightness. The heading drops
+its heavy full-block shadow layer unless bright frames prove a lighter glyph
+shadow necessary.
 
 Both are for the picture; what is written on it sets its own minimum. On a
 short window the floor is less than a title, a synopsis and the buttons, and a
@@ -171,20 +184,28 @@ scrolls under it the ground arrives as a wash that fades out downwards. The
 hairline under a flat panel is what the eye reads as "another thing", and a
 full-bleed banner does not have a border across its top.
 
-There is no cast list on a title page. Cinemeta gives three to five names with
-no roles and no faces, which is not a credits section, and it was sitting
-between the Play button and the thing the page exists for.
+The top of the title page carries up to three starring names from `item.cast`
+as plain text in the bottom-right corner of the hero, where Cinemeta gives
+them. There is no circular avatar shelf or person page until a provider such
+as TMDB supplies portraits and roles: empty circles with placeholders read as
+unfinished. Trailers stay as the banner preview and the `⋯` menu action until
+a provider returns titled trailer metadata and thumbnails. Related titles,
+bonus content, and full technical/accessibility footers wait on the same.
 
 Shelves are dense on purpose: eight pixels between posters, no captions under
 them. A poster is a title card already, and a caption under every one turns a
 shelf into a table.
 
-Continue watching is the one shelf of wide cards: a title's backdrop, named
-underneath with the episode and the time left ("S2 E5 · 22 min left"), since
-what decides a pick there is where one stopped, which a poster cannot say. The
-backdrop rather than the episode's still: the still is blurred until watched,
-and the episode a card plays is not watched yet, so the row would be a row of
-blurs.
+Continue watching is the one shelf of wide cards: a title's backdrop with the
+title's logo overlaid inside (falling back to set text when no logo is
+present) and a soft bottom gradient holding a play glyph, a short progress bar,
+and the episode and time remaining (`S1, E1 · 47m left`). Keeping everything
+inside the 16:9 card keeps the row calm and legible without a caption stack
+underneath. The time shown is what remains rather than total runtime, because
+that is what decides whether there is time to finish it; the season and episode
+stay beside it so the viewer sees where they are across devices. The backdrop
+is used rather than the episode's still, which may be blurred when the viewer
+turns spoiler blurring on.
 
 Hover adds only what the artwork cannot say — year and rating — and never the
 title, because nearly every poster prints its own and saying it twice reads as
@@ -278,38 +299,42 @@ Episodes are a horizontal row of cards, the same gesture the shelves on the
 home screen use. Full-width rows meant scrolling past everything to reach
 episode nine, and a season of sixty made the page unusable; a strip holds the
 whole season within one movement and leaves the rest of the page where it was.
+Seasons switch from a compact dropdown (`Season 1 ⌄`) above the strip rather
+than a wide row of tabs, keeping the header quiet and leaving the season
+download control beside it. The dropdown keeps right-click and keyboard menu
+access for marking a season watched or downloading it.
 
-Choosing and playing are two gestures.
-A click on a card chooses its episode; a play button on the still, shown under
-the pointer only, starts it (the keyboard has Enter, and one under each of
-them put two on screen at once). The card used to be two controls, the
-still playing and the caption choosing: nobody could tell them apart, and Tab
-stopped twice on every episode.
+The hero keeps one Play button for movies and series alike: it plays the film,
+the first aired episode, or where watching goes on (resume / next unwatched).
+When resuming part way through, the Play pill shows a play glyph, a short
+progress bar, and the remaining time, leaving the episode number out of the
+button itself. Beside the rating and facts in the hero, monochrome outlined
+text badges (`4K`, `1080p`, `DV`, `HDR10`, `HDR10+`, `ATMOS`, `5.1`, `7.1`)
+reflect the parsed release title of the copy Play currently picks
+(`SourceChoice.sources[picked]`), never an inaccurate union of every copy an
+addon returned. Trademarked Dolby logos and accessibility badges (`CC`, `SDH`,
+`AD`) are omitted: the former carry trademark constraints, and the latter are
+not known before playback. While no source is listed yet, no badges appear. The
+title overview clamps in the hero with an inline `More` toggle to expand it
+in place without opening a separate modal.
 
-The keyboard treats the strip as one control. The page opens with the keyboard
-on the chosen card, so the arrows work without a click (a TV has nothing to
-click with). Tab enters it on the chosen card only (a roving tab stop), the
-arrows walk the season and on past either end into the next or previous one
-(specials aside), being on a card chooses it, and Enter or Space plays it.
-Cards not out yet are reached but not chosen. The strip scrolls so a whole
-neighbour stays in sight on either side of the card the keyboard is on;
-scrolled only to the card, it stopped at the very edge, where the ring was
-hard to see. The ring is white, 2 px and outside the
-still, so it reads over any picture.
+Clicking or pressing Enter on an episode card starts that episode directly.
+Selecting a card no longer re-points the hero's Play button or fires debounced
+source fetches on arrow movement; per-episode source choice, downloading,
+marking watched, and scoring live in the card's `⋯` button, right-click menu,
+and Menu / Shift+F10 (`TitleMenu`). The keyboard walks the strip with the
+arrows (and across season boundaries, specials aside); the strip scrolls so a
+whole neighbour stays in sight on either side of the focused card, with a
+white 2 px ring outside the still so it reads over any picture.
 
-A card answers "which episode is this" and nothing more: "17 · Title" (or
-"Episode 17" when the provider's title is only that), how far into it the
-viewer is, the eye once watched and the on-disk mark in one pill, and a date
-only when it means something. What it
-is about is not on the page at all. Above the strip is one line, the
-selected episode's name and date. A synopsis there made the page two
-paragraphs, the title's overview and the episode's, and the episode's runs
-the width of the window; printed on every card it is a wall of text and a
-spoiler for every episode not yet watched. The title's overview is what the
-page owes; a setting for episode synopses can come if somebody asks.
-The air date is there only when it means something — that the episode is not
-out yet, or that it landed in the last fortnight. On an episode from 2008 the
-date is trivia standing in a place where nothing needs to stand.
+A card puts its text over a soft bottom gradient inside the 16:9 frame:
+episode number, title, runtime or air date, and `⋯` for the menu, plus the
+eye and on-disk pill (`StatusMark`) in the top corner. Up to two lines of
+episode synopsis appear only for watched episodes and the next episode to
+play, keeping later unwatched episodes spoiler-free. The air date is shown
+only when it means something — that the episode is not out yet, or that it
+landed in the last fortnight. On an episode from 2008 the date is trivia
+standing in a place where nothing needs to stand.
 
 Play has what is done to the title most beside it, in one row: a film's
 download, My list, the score, and ⋯ for the rest of the title's menu
@@ -321,11 +346,6 @@ only under the pointer. It used to be a filled chip in a second row with the
 list and rating, three pills of different kinds that read as a toolbar; the
 release name says enough without the resolution and the size, which the
 menu and the table carry.
-
-The page keeps exactly one current episode: the banner's button plays it and
-the table under the strip is its list. Picking a card re-points both. Once
-watch progress exists, "current" becomes the next episode nobody has seen
-instead of the first — that is the only change it needs.
 
 Per-episode ratings show only where the provider has them — some titles carry
 one for every episode and some for none, and an empty column is worse than no
@@ -383,14 +403,14 @@ left part way is; one watched to the end hands back to the story, the episode
 after the last of it watched, and only a series of which nothing but specials
 was watched goes on through them.
 
-## Stills are blurred until watched, by default
+## Stills are shown by default, with blur and hide as options
 
-A still is a frame from the episode: the thumbnail for episode six is a
-moment from episode six, chosen by somebody for being striking. Blurring it
-until the episode is watched is the difference between an episode list one
-can look at and one to squint past, so it is the default rather than an
-option to discover. The placeholder a card falls back to when there is no
-still is never blurred: there is nothing in it to spoil, and the episode
+Episode stills show unblurred by default (`episodeArtwork: "show"`), matching
+the clean artwork-first presentation of the strip and hero. Viewers who want
+spoiler protection can switch to `"blur"` (blurring unwatched stills while
+decoding, via `image://artwork/blur/` and `image://still/blur/`) or `"hide"`
+under Settings → Appearance. The placeholder a card falls back to when there
+is no still is never blurred: there is nothing in it to spoil, and the episode
 number on it has to stay readable.
 
 ## Search is one page
