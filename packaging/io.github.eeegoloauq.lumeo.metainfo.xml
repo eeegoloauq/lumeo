@@ -71,6 +71,22 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.1.80~beta.5" date="2026-12-21" type="development">
+      <description>
+        <p>Improved</p>
+        <p xml:lang="ru">Улучшено</p>
+        <ul>
+          <li>Cleaner episode cards without cramped synopses over stills.</li>
+          <li xml:lang="ru">Более чистые карточки серий без нечитаемого описания поверх кадров.</li>
+          <li>Quality badges on their own row beneath a two-line overview.</li>
+          <li xml:lang="ru">Бейджи качества отдельной строкой под двухстрочным описанием.</li>
+          <li>Better top-bar readability and trailer framing in the title hero.</li>
+          <li xml:lang="ru">Лучшая читаемость верхней панели и кадрирование трейлера в баннере тайтла.</li>
+          <li>Updated Go toolchain to 1.27.5 for standard library security fixes.</li>
+          <li xml:lang="ru">Обновлён Go до 1.27.5 с исправлениями безопасности стандартной библиотеки.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.80~beta.4" date="2026-12-21" type="development">
       <description>
         <p>Added</p>
