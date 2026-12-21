@@ -106,80 +106,90 @@ MenuPanel {
         }
     }
 
-    ListView {
-        id: list
+    Item {
         width: panel.width
-        height: Math.min(contentHeight, panel.room - panel.head - 16)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        reuseItems: true
-        model: panel.episodes
-        delegate: ItemDelegate {
-            id: row
-            required property var modelData
-            readonly property bool current: modelData.season === panel.playingSeason
-                                            && modelData.number === panel.playingNumber
-            readonly property bool upcoming: !!modelData.released && new Date(modelData.released) > new Date()
-            readonly property var watched: panel.entry(modelData)
+        height: list.height
 
-            objectName: "episode-" + modelData.season + "-" + modelData.number
-            width: list.width
-            height: 88
-            focusPolicy: Qt.NoFocus
-            opacity: upcoming ? 0.45 : 1
-            enabled: !upcoming && !current
-            padding: 8
-            leftPadding: 16
-            rightPadding: 16
-            background: Rectangle { color: row.current || row.hovered ? "#14ffffff" : "transparent" }
-            onClicked: panel.play(modelData)
+        ListView {
+            id: list
+            width: parent.width
+            height: Math.min(contentHeight, panel.room - panel.head - 16)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            reuseItems: true
+            model: panel.episodes
+            delegate: ItemDelegate {
+                id: row
+                required property var modelData
+                readonly property bool current: modelData.season === panel.playingSeason
+                                                && modelData.number === panel.playingNumber
+                readonly property bool upcoming: !!modelData.released && new Date(modelData.released) > new Date()
+                readonly property var watched: panel.entry(modelData)
 
-            contentItem: Row {
-                spacing: 12
+                objectName: "episode-" + modelData.season + "-" + modelData.number
+                width: list.width
+                height: 88
+                focusPolicy: Qt.NoFocus
+                opacity: upcoming ? 0.45 : 1
+                enabled: !upcoming && !current
+                padding: 8
+                leftPadding: 16
+                rightPadding: 16
+                background: Rectangle { color: row.current || row.hovered ? "#14ffffff" : "transparent" }
+                onClicked: panel.play(modelData)
 
-                EpisodeStill {
-                    width: 128
-                    height: 72
-                    episode: row.modelData
-                    stills: panel.trailers ? "show" : Preferences.current.episodeArtwork ?? "show"
-                    frame: EpisodeFrames.revision >= 0
-                           ? EpisodeFrames.of(panel.itemId + "/" + row.modelData.season + "/" + row.modelData.number)
-                           : ""
-                    watched: row.watched?.watched ?? false
-                    bar: row.watched?.position > 0 && row.watched.duration > 0 ? row.watched.position / row.watched.duration : 0
+                contentItem: Row {
+                    spacing: 12
 
-                    StatusMark {
-                        anchors { top: parent.top; right: parent.right; margins: 6 }
+                    EpisodeStill {
+                        width: 128
+                        height: 72
+                        episode: row.modelData
+                        stills: panel.trailers ? "show" : Preferences.current.episodeArtwork ?? "show"
+                        frame: EpisodeFrames.revision >= 0
+                               ? EpisodeFrames.of(panel.itemId + "/" + row.modelData.season + "/" + row.modelData.number)
+                               : ""
                         watched: row.watched?.watched ?? false
-                    }
-                }
+                        bar: row.watched?.position > 0 && row.watched.duration > 0 ? row.watched.position / row.watched.duration : 0
 
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: row.availableWidth - 140
-                    spacing: 4
-
-                    Text {
-                        width: parent.width
-                        text: panel.trailers ? qsTrId("playerTrailerNumber").arg(row.modelData.number)
-                                             : Words.episodeName(row.modelData)
-                        maximumLineCount: 2
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideRight
-                        color: "white"
-                        font.family: Tokens.fontSans
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
+                        StatusMark {
+                            anchors { top: parent.top; right: parent.right; margins: 6 }
+                            watched: row.watched?.watched ?? false
+                        }
                     }
 
-                    Text {
-                        text: panel.detail(row.modelData)
-                        color: "#aaaaaa"
-                        font.family: Tokens.fontSans
-                        font.pixelSize: 13
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: row.availableWidth - 140
+                        spacing: 4
+
+                        Text {
+                            width: parent.width
+                            text: panel.trailers ? qsTrId("playerTrailerNumber").arg(row.modelData.number)
+                                                 : Words.episodeName(row.modelData)
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideRight
+                            color: "white"
+                            font.family: Tokens.fontSans
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            text: panel.detail(row.modelData)
+                            color: "#aaaaaa"
+                            font.family: Tokens.fontSans
+                            font.pixelSize: 13
+                        }
                     }
                 }
             }
+        }
+
+        WheelScroll {
+            objectName: "episodesWheel"
+            flickable: list
         }
     }
 }

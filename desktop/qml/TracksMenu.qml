@@ -183,6 +183,15 @@ MenuPanel {
                 }
             }
         }
+        WheelScroll {
+            objectName: "audioWheel"
+            flickable: audioList
+        }
+
+        WheelScroll {
+            objectName: "subtitlesWheel"
+            flickable: subtitleList
+        }
     }
 
     // Under both columns: it is about the search, not one more subtitle.
