@@ -329,5 +329,18 @@ Item {
             const title = findChild(shell, "title")
             tryVerify(() => title.current?.number === 2, 5000, "the second episode")
         }
+
+        function test_comingUpOpensWhereWatchingGoesOn() {
+            tryVerify(() => !!findChild(shell, "comingUp-" + show.id), 5000, "Coming up")
+            fakeCore.answer("GET", "/api/v1/progress/" + show.id, 200, {
+                entries: [{ season: 1, episode: 1, watched: true, updatedAt: at(1) }],
+                next: { season: 1, episode: 2 },
+            })
+            mouseClick(findChild(shell, "comingUp-" + show.id))
+            tryCompare(shell, "page", "title")
+            const title = findChild(shell, "title")
+            tryVerify(() => title.current?.season === 1 && title.current?.number === 2, 5000,
+                      "where watching goes on, not the unaired S2 E1")
+        }
     }
 }

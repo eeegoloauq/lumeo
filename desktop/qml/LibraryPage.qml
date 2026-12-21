@@ -357,7 +357,8 @@ ShellPage {
                 model: page.list.status === MyList.Ready ? page.list.comingUp : []
                 cell: page.cell
                 gap: page.gap
-                onChosen: (item, at) => page.open(item, at)
+                // The upcoming episode has not aired yet, so open where watching goes on.
+                onChosen: item => page.open(item, null)
                 caption: found => Words.comingUpCaption(found)
                 onUp: if (fresh.visible) fresh.focusCard(0)
                 onDown: page.focusGrid()
