@@ -42,14 +42,14 @@ jobs:
     # runner for GitHub's default six hours.
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # What building against Qt and running on a screen need from the
       # machine: libmpv is the system's (decisions/shipping.md), Weston is
       # the screen, ffmpeg makes the player tests' clips, udev's headers let
       # SDL find a gamepad plugged in later.
       - name: build dependencies
         timeout-minutes: 10
-        uses: eeegoloauq/.github/actions/apt-install@main
+        uses: eeegoloauq/.github/actions/apt-install@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
         with:
           packages: >-
             cmake ninja-build pkg-config ccache mold
@@ -57,20 +57,20 @@ jobs:
             libmpv-dev libudev-dev weston ffmpeg dbus-daemon
       # Not when release.yml calls this (it restores no cache, and says
       # why): a called workflow carries the caller's name.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/lumeo/qt
           key: qt-${{ hashFiles('packaging/install-qt.sh') }}
       # ccache's objects from the last run: a build from scratch is most of
       # the job, and a commit changes a few files.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/ccache
           key: ccache-${{ github.sha }}
           restore-keys: ccache-
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/lumeo/sdl-*
@@ -101,28 +101,28 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: build dependencies
         timeout-minutes: 10
-        uses: eeegoloauq/.github/actions/apt-install@main
+        uses: eeegoloauq/.github/actions/apt-install@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
         with:
           packages: >-
             cmake ninja-build pkg-config ccache mold
             libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0
             libmpv-dev libudev-dev
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/lumeo/qt
           key: qt-${{ hashFiles('packaging/install-qt.sh') }}
       # Objects of their own: a sanitized object is not the dev build's.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/ccache
           key: ccache-sanitize-${{ github.sha }}
           restore-keys: ccache-sanitize-
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/lumeo/sdl-*
@@ -151,7 +151,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: qt
         run: |
           dir=$(cygpath -u "$RUNNER_TEMP")/qt
@@ -176,7 +176,7 @@ jobs:
           ctest --test-dir desktop/build/ci --output-on-failure --output-junit test-results.xml 2>&1 | tee windows-test-output.log
       # Package the already-built Release client with core as a downloadable installer on CI runs
       # (skipped when release.yml calls this workflow) so Windows builds can be tested without tags.
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         if: github.workflow == 'ci'
         with:
           go-version-file: core/go.mod
@@ -193,7 +193,7 @@ jobs:
           sha=${GITHUB_SHA::7}
           MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
             "/DVersion=0.0.0-$sha" "/DFileVersion=0.0.0" packaging/lumeo.iss
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: github.workflow == 'ci'
         with:
           name: lumeo-windows-setup
