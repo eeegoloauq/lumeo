@@ -71,6 +71,16 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.1.80~beta.7" date="2026-12-21" type="development">
+      <description>
+        <p>Improved</p>
+        <p xml:lang="ru">Улучшено</p>
+        <ul>
+          <li>Adaptive banner scrim for bright artwork while keeping trailers bright.</li>
+          <li xml:lang="ru">Адаптивное затемнение баннеров под ярким фоном без затемнения трейлеров.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.80~beta.6" date="2026-12-21" type="development">
       <description>
         <p>Improved</p>
