@@ -3465,5 +3465,20 @@
         <extracomment>Toast when the core refused to forget a series' progress.</extracomment>
         <translation>Не удалось отметить сериал непросмотренным</translation>
     </message>
+    <message id="itemStarring">
+        <source>Starring %1</source>
+        <extracomment>Title page hero, bottom right. %1 up to three actor names joined by commas.</extracomment>
+        <translation>В главных ролях %1</translation>
+    </message>
+    <message id="itemOverviewMore">
+        <source>More</source>
+        <extracomment>Button below a truncated title overview to expand it.</extracomment>
+        <translation>Ещё</translation>
+    </message>
+    <message id="itemOverviewLess">
+        <source>Less</source>
+        <extracomment>Button below an expanded title overview to collapse it.</extracomment>
+        <translation>Свернуть</translation>
+    </message>
 </context>
 </TS>

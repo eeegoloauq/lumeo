@@ -1,17 +1,23 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import Lumeo
-import "format.js" as Format
 
-// One episode in a season's strip: its still and its name, no synopsis,
-// which spoils the episode about to be played. A click or the keyboard
-// arriving chooses it; the button on the still under the pointer, or
-// Enter, plays it (decisions/interface.md).
+// One episode in a season's strip: text sits over a soft gradient inside the
+// 16:9 frame, with up to two lines of synopsis for watched episodes and the
+// next one to play. Clicking or Enter plays directly; ⋯, right-click and
+// Menu open TitleMenu for copy choice, download, watched and rating.
 AbstractButton {
     id: card
 
     required property var episode
-    property bool selected
+    // Highlights the episode Play in the hero starts next.
+    property bool current
+    // Show up to two lines of synopsis (watched episodes and next to play only).
+    property bool showSynopsis
+    // Fallback duration label from the series metadata.
+    property string runtime
     // How the still is shown: "show", "blur" until watched, or "hide".
     property string stills: "show"
     // How far into it the viewer is; 0 for none. Seen to the end is the eye.
@@ -25,29 +31,38 @@ AbstractButton {
     // Out, but nothing can fetch it and it is not on disk.
     property bool unreachable
 
-    signal chosen()
     signal played()
     // Left or right from this card, by one.
     signal step(int by)
+    // The right button where it was pressed, the ⋯ button, or Menu / Shift+F10.
+    signal menu(point at)
 
     readonly property bool upcoming: !!episode.released && new Date(episode.released) > new Date()
-    readonly property string named: episode.title && episode.title !== "Episode " + episode.number
-                                    ? episode.title : ""
+    readonly property string named: Words.episodeTitle(episode)
+    readonly property bool hasSynopsis: showSynopsis && !!episode.overview
+    readonly property string metaLine: {
+        const parts = []
+        const released = card.episode.released
+        if (released && card.upcoming)
+            parts.push(qsTrId("itemOutDate").arg(Words.shortDate(released)))
+        else {
+            if (card.runtime)
+                parts.push(card.runtime)
+            // Only lately out is the air date worth showing.
+            if (released && (new Date() - new Date(released)) / 86400000 <= 14)
+                parts.push(Words.shortDate(released))
+        }
+        if (card.episode.rating > 0)
+            parts.push(Number(card.episode.rating).toLocaleString(Qt.locale(), "f", 1))
+        return parts.join(" · ")
+    }
 
     implicitWidth: 300
-    implicitHeight: 300 * 9 / 16 + 64
+    implicitHeight: Math.round(300 * 9 / 16)
     hoverEnabled: true
-    Accessible.name: named ? qsTrId("itemEpisodeNamed").arg(episode.number).arg(named)
-                           : qsTrId("itemEpisodeNumber").arg(episode.number)
+    Accessible.name: Words.episodeName(episode)
 
-    onClicked: if (!upcoming) chosen()
-    // The keyboard arriving is the viewer's; the focus a ListView hands its
-    // first card whenever its model changes is not, and chose episode 1 of
-    // every season opened with the keyboard in the strip.
-    onActiveFocusChanged: if (activeFocus && focusReason !== Qt.OtherFocusReason && !upcoming) chosen()
-    // The right button where it was pressed, or the Menu key or Shift+F10 at
-    // its middle: the title menu (TitleActions).
-    signal menu(point at)
+    onClicked: if (!upcoming) played()
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => card.menu(point.position) }
     Keys.onMenuPressed: menu(Qt.point(width / 2, height / 2))
     Keys.onPressed: event => {
@@ -63,91 +78,157 @@ AbstractButton {
     HoverHandler { cursorShape: card.upcoming ? Qt.ArrowCursor : Qt.PointingHandCursor }
 
     background: null
-    contentItem: Column {
-        spacing: 0
-
+    contentItem: Item {
         EpisodeStill {
             id: still
-            width: card.width
-            height: card.width * 9 / 16
+            anchors.fill: parent
             episode: card.episode
             stills: card.stills
             watched: card.watched
             bar: card.bar
             faint: card.upcoming || card.unreachable
             frame: card.frame
+        }
 
-            StatusMark {
-                id: status
-                anchors { top: parent.top; right: parent.right; margins: 8 }
-                watched: card.watched
-                markKey: card.markKey
-            }
-
-            // The mouse's way to start; the keyboard has Enter.
-            AbstractButton {
-                id: play
-                anchors.centerIn: parent
-                width: 56
-                height: 56
-                visible: card.hovered && !card.upcoming
-                focusPolicy: Qt.NoFocus
-                ToolTip {
-                    text: qsTrId("itemPlayEpisode").arg(card.episode.number)
-                    visible: play.hovered
-                }
-                onClicked: card.played()
-
-                background: Rectangle { radius: width / 2; color: "#ebffffff" }
-                contentItem: Item {
-                    Glyph { anchors.centerIn: parent; glyph: "play_arrow"; size: 30; color: "black" }
-                }
-            }
-
-            // Outside the picture, so it reads at a glance over any still. A
-            // card the keyboard is on but cannot choose is marked apart.
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -2
-                radius: Tokens.radiusArt + 2
-                color: "transparent"
-                visible: card.selected || card.activeFocus
-                border.width: 2
-                border.color: card.selected || !card.upcoming ? Tokens.text : Tokens.muted
+        // Keeps episode text legible over arbitrary stills without flattening
+        // the upper part of the frame.
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.25; color: Qt.alpha(Tokens.page, 0) }
+                GradientStop { position: 0.65; color: Qt.alpha(Tokens.page, 0.72) }
+                GradientStop { position: 1.0; color: Qt.alpha(Tokens.page, 0.92) }
             }
         }
 
-        Item { width: 1; height: 10 }
-        Text {
-            width: card.width
-            text: card.named ? qsTrId("itemEpisodeCardNamed").arg(card.episode.number).arg(card.named)
-                             : qsTrId("itemEpisodeNumber").arg(card.episode.number)
-            color: card.upcoming || card.unreachable ? Tokens.muted
-                 : card.selected || card.activeFocus ? Tokens.text : Tokens.dim
-            font.family: Tokens.fontSans
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
+        StatusMark {
+            id: status
+            anchors { top: parent.top; right: parent.right; margins: 8 }
+            watched: card.watched
+            markKey: card.markKey
         }
-        Item { width: 1; height: 4 }
-        Text {
-            width: card.width
-            text: {
-                const parts = []
-                const released = card.episode.released
-                if (released && card.upcoming)
-                    parts.push(qsTrId("itemOutDate").arg(Words.shortDate(released)))
-                // Only lately out, or not out yet, is the air date worth showing.
-                else if (released && (new Date() - new Date(released)) / 86400000 <= 14)
-                    parts.push(Words.shortDate(released))
-                if (card.episode.rating > 0)
-                    parts.push(Format.rating(card.episode.rating, Qt.locale()))
-                return parts.join(" · ")
+
+        // Subtle play glyph centered on hover; clicking anywhere plays.
+        Rectangle {
+            anchors.centerIn: parent
+            width: 44
+            height: 44
+            radius: width / 2
+            color: "#e6ffffff"
+            visible: card.hovered && !card.upcoming && !moreBtn.hovered
+            Glyph { anchors.centerIn: parent; glyph: "play_arrow"; size: 24; color: "black" }
+        }
+
+        Column {
+            anchors {
+                left: parent.left
+                right: moreBtn.left
+                bottom: parent.bottom
+                leftMargin: 12
+                rightMargin: 6
+                bottomMargin: 10
             }
-            color: Tokens.muted
-            font.family: Tokens.fontSans
-            font.pixelSize: Tokens.textData
-            elide: Text.ElideRight
+            spacing: 2
+
+            Text {
+                width: parent.width
+                text: qsTrId("itemEpisodeNumber").arg(card.episode.number)
+                color: card.current ? Tokens.text : Tokens.dim
+                font.family: Tokens.fontSans
+                font.pixelSize: 10
+                font.weight: Font.Bold
+                font.letterSpacing: 0.4
+                font.capitalization: Font.AllUppercase
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                visible: card.named !== ""
+                text: card.named
+                color: card.upcoming || card.unreachable ? Tokens.muted : Tokens.text
+                font.family: Tokens.fontSans
+                font.pixelSize: Tokens.textCard
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+            Text {
+                objectName: "episodeSynopsis"
+                width: parent.width
+                visible: card.hasSynopsis
+                text: card.episode.overview ?? ""
+                color: Tokens.dim
+                font.family: Tokens.fontSans
+                font.pixelSize: 11
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 14
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+            Row {
+                width: parent.width
+                visible: card.metaLine !== ""
+                spacing: 4
+                topPadding: 2
+
+                Glyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !card.upcoming && !card.unreachable
+                    glyph: "play_arrow"
+                    size: 13
+                    color: Tokens.dim
+                }
+                Text {
+                    width: parent.width - (card.upcoming || card.unreachable ? 0 : 17)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: card.metaLine
+                    color: Tokens.dim
+                    font.family: Tokens.fontSans
+                    font.pixelSize: Tokens.textCode
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        AbstractButton {
+            id: moreBtn
+            objectName: "episodeMore"
+            anchors { right: parent.right; bottom: parent.bottom; rightMargin: 6; bottomMargin: 6 }
+            width: 28
+            height: 28
+            z: 2
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: true
+            ToolTip {
+                text: qsTrId("itemMore")
+                visible: moreBtn.hovered
+            }
+            onClicked: card.menu(moreBtn.mapToItem(card, moreBtn.width / 2, moreBtn.height / 2))
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+            background: Rectangle {
+                radius: width / 2
+                color: moreBtn.hovered ? Qt.alpha(Tokens.text, 0.2) : "transparent"
+            }
+            contentItem: Item {
+                Glyph {
+                    anchors.centerIn: parent
+                    glyph: "more_horiz"
+                    size: 18
+                    color: moreBtn.hovered ? Tokens.text : Tokens.dim
+                }
+            }
+        }
+
+        // Outside the picture, so it reads at a glance over any still.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: Tokens.radiusArt + 2
+            color: "transparent"
+            visible: card.activeFocus
+            border.width: 2
+            border.color: card.upcoming ? Tokens.muted : Tokens.text
         }
     }
 }

@@ -170,6 +170,9 @@ Item {
             shell.open(show, false, null)
             const strip = findChild(shell, "episodes")
             tryVerify(() => strip?.itemAtIndex(1) ?? false, 5000, "the episodes")
+            const view = findChild(shell, "titleView")
+            view.contentY = Math.max(0, view.contentHeight - view.height)
+            verify(waitForPolish(view))
             waitForRendering(shell)
             const card = strip.itemAtIndex(1)
             // Escape closes the menu and leaves the page where it is.

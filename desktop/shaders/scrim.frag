@@ -32,17 +32,14 @@ float noise(vec2 p) {
 void main() {
     vec2 uv = qt_TexCoord0;
 
-    // The horizontal wash under the type, from the left edge.
-    float left = uv.x > 0.28 ? ramp(uv.x, 0.28, 0.58, 0.70, 0.0)
-                             : ramp(uv.x, 0.0, 0.28, 0.94, 0.70);
-    // The right-hand edge, lightly.
-    float right = ramp(uv.x, 0.72, 1.0, 0.0, 0.34);
-    // The fall into the page: a shade at the top under the bar, clear through
-    // the picture, then a smoothstep, because a linear ramp's knee reads as a
-    // line on black. It reaches the page at the banner's own edge.
-    float fall = uv.y < 0.26 ? ramp(uv.y, 0.0, 0.26, 0.50, 0.0)
-                             : smoothstep(0.45, 0.995, uv.y);
-    float alpha = 1.0 - (1.0 - left) * (1.0 - right) * (1.0 - fall);
+    // Light bottom-left corner wash behind the hero copy: keeps upper artwork
+    // and trailers bright instead of casting a dark slab across half the frame.
+    float left = ramp(uv.x, 0.0, 0.42, 0.45, 0.0) * smoothstep(0.35, 0.95, uv.y);
+    // Light shade under the floating bar, plus a smooth fall into the page
+    // along the foot where the type sits.
+    float fall = uv.y < 0.18 ? ramp(uv.y, 0.0, 0.18, 0.28, 0.0)
+                             : smoothstep(0.58, 0.995, uv.y);
+    float alpha = 1.0 - (1.0 - left) * (1.0 - fall);
 
     // Eight bits cannot express a fall this long on black, so one part in
     // forty of grain turns the bands into texture, only where the fall has

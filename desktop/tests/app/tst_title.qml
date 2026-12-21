@@ -188,13 +188,16 @@ Item {
             return requests().filter(r => r.startsWith("POST /api/v1/downloads"))
         }
 
-        // The arrows walk the season with the selection; Enter plays what
-        // they reached, and a run of steps asks for one list, not one per card.
-        function test_theArrowsChooseAnEpisodeAndEnterPlaysIt() {
+        // The arrows walk the season without re-pointing the hero's Play
+        // button; Enter plays the focused episode directly, with no request
+        // for episodes passed over.
+        function test_theArrowsMoveFocusAndEnterPlaysDirectly() {
             series()
             keyClick(Qt.Key_Right)
             keyClick(Qt.Key_Right)
-            compare(findChild(shell, "titlePlay").text, "Play S1 E3")
+            const strip = findChild(shell, "episodes")
+            verify(strip.itemAtIndex(2)?.activeFocus, "S1 E3 has the keyboard")
+            compare(findChild(shell, "titlePlay").text, "Play S1 E1")
             keyClick(Qt.Key_Return)
             watched.wait(5000)
             verify(posted().length === 1 && posted()[0].includes('"episode":3'), posted()[0])
@@ -207,32 +210,118 @@ Item {
             series()
             for (let i = 0; i < 6; ++i)
                 keyClick(Qt.Key_Right)
-            compare(findChild(shell, "titlePlay").text, "Play S2 E1")
-            verify(findChild(shell, "season-2"), "two seasons, two tabs")
-            keyClick(Qt.Key_Left)
-            compare(findChild(shell, "titlePlay").text, "Play S1 E6")
-        }
-
-        function test_aSeasonTabShowsItsEpisodes() {
-            series()
-            mouseClick(findChild(shell, "season-2"))
             const strip = findChild(shell, "episodes")
             compare(strip.count, 1)
-            compare(findChild(shell, "titlePlay").text, "Play S2 E1")
+            tryVerify(() => strip.itemAtIndex(0)?.activeFocus, 2000, "S2 E1 has the keyboard")
+            compare(findChild(shell, "titlePlay").text, "Play S1 E1")
+            keyClick(Qt.Key_Left)
+            compare(strip.count, 6)
+            tryVerify(() => strip.itemAtIndex(5)?.activeFocus, 2000, "back on S1 E6")
         }
 
-        // Opened on another season, as a new episode opens it, a season still
-        // goes on where it was left.
-        function test_aSeasonGoesOnWhereItWasLeft() {
-            openSeries({ entries: [{ season: 1, episode: 3, position: 0, duration: 2900, watched: true,
-                                     updatedAt: "2026-09-01T00:00:00Z" }] }, { season: 2, episode: 1 })
-            compare(findChild(shell, "titlePlay").text, "Play S2 E1")
-            // The tabs come with the episodes and are placed on the next
-            // polish; until then they overlap, and the click lands on another.
-            tryVerify(() => findChild(shell, "season-1") !== null, 5000, "the season tabs")
-            waitForPolish(shell.Window.window)
-            mouseClick(findChild(shell, "season-1"))
-            compare(findChild(shell, "titlePlay").text, "Play S1 E4")
+        function test_theSeasonDropdownShowsItsEpisodes() {
+            series()
+            const button = findChild(shell, "seasonButton")
+            verify(waitForPolish(button.parent))
+            mouseClick(button)
+            const menu = findChild(shell, "seasonMenu")
+            tryVerify(() => menu.opened, 2000, "season menu open")
+            // The dropdown sits at the foot of the hero, so it opens upward
+            // inside the window instead of clipping below it.
+            const box = menu.background.mapToItem(window, 0, 0, menu.width, menu.height)
+            verify(box.y >= 0 && box.y + box.height <= window.height,
+                   "season menu inside window: " + JSON.stringify(box))
+            const option = findChild(menu.contentItem, "season-2")
+            waitForRendering(menu.contentItem)
+            mouseClick(option)
+            const strip = findChild(shell, "episodes")
+            tryCompare(strip, "count", 1)
+            compare(findChild(shell, "titlePlay").text, "Play S1 E1")
+        }
+
+        // Clicking an episode's ⋯ button opens TitleMenu without starting playback.
+        function test_episodeMoreOpensMenuWithoutPlaying() {
+            series()
+            const view = findChild(shell, "titleView")
+            view.contentY = Math.max(0, view.contentHeight - view.height)
+            verify(waitForPolish(view))
+            const strip = findChild(shell, "episodes")
+            const more = findChild(strip.itemAtIndex(0), "episodeMore")
+            verify(waitForPolish(more.parent))
+            mouseClick(more)
+            const menu = findChild(shell, "titleMenu")
+            tryVerify(() => menu.opened && menu.ready, 5000, "episode menu open")
+            compare(posted().length, 0)
+            menu.close()
+        }
+
+        // Hero badges reflect only the picked copy's parsed release metadata.
+        function test_qualityBadgesReflectPickedCopy() {
+            const uhd = {
+                providerId: "torrentio",
+                rawName: "Nosferatu 1922 2160p DV Atmos 5.1 WEB-DL",
+                release: { resolution: "2160p", hdr: ["DV"], atmos: true, channels: "5.1" },
+                locator: { scheme: "torrent", infoHash: "uhd", fileIndex: 0 },
+            }
+            fakeCore.answer("GET", "/api/v1/sources", 200, { sources: [uhd, other], providers: 1 })
+            film()
+            const titlePage = findChild(shell, "title")
+            const heading = findChild(titlePage, "overviewText").parent
+            compare(heading.badges, ["4K", "DV", "ATMOS", "5.1"])
+        }
+
+        // A truncated overview expands and collapses inline.
+        function test_overviewExpandsInline() {
+            const longText = "A very long overview sentence ".repeat(30)
+            for (let i = 0; i < 3; ++i) {
+                const id = "tt" + (2000 + i)
+                fakeCore.answer("GET", "/api/v1/items/" + id, 200, {
+                    id: id, kind: "movie", title: "Film " + i, year: 1920 + i,
+                    overview: longText, cast: ["Actor One", "Actor Two", "Actor Three", "Actor Four"] })
+            }
+            film()
+            const titlePage = findChild(shell, "title")
+            const toggle = findChild(titlePage, "overviewToggle")
+            tryVerify(() => toggle.visible, 2000, "More toggle visible")
+            compare(findChild(titlePage, "castLine").text, "Starring Actor One, Actor Two, Actor Three")
+            mouseClick(toggle)
+            verify(findChild(titlePage, "overviewText").maximumLineCount > 10, "expanded")
+            mouseClick(toggle)
+            compare(findChild(titlePage, "overviewText").maximumLineCount, 3)
+        }
+
+        // Resume pill displays a progress bar and remaining time without S/E text.
+        function test_resumeButtonShowsProgressAndRemainingTime() {
+            openSeries({
+                entries: [{ season: 1, episode: 2, position: 600, duration: 2400, watched: false,
+                            updatedAt: "2026-09-01T00:00:00Z" }],
+                next: { season: 1, episode: 2, position: 600, duration: 2400, watched: false,
+                        updatedAt: "2026-09-01T00:00:00Z" },
+            }, null)
+            const play = findChild(shell, "titlePlay")
+            verify(play.resuming, "resuming mode active")
+            verify(findChild(play, "playRemaining").text.includes("30"), findChild(play, "playRemaining").text)
+        }
+
+        // Synopsis shows inside cards only for watched episodes and the next episode.
+        function test_episodeSynopsisOnlyOnWatchedAndNext() {
+            const base = fakeCore.read("items.json").find(item => item.kind === "series")
+            const show = Object.assign({}, base, {
+                episodes: base.episodes.map((e, i) => Object.assign({}, e, { overview: "Plot " + i }))
+            })
+            fakeCore.answer("GET", "/api/v1/items/" + show.id, 200, show)
+            fakeCore.answer("GET", "/api/v1/progress/" + show.id, 200, {
+                entries: [{ season: 1, episode: 1, position: 0, duration: 2400, watched: true,
+                            updatedAt: "2026-09-01T00:00:00Z" }],
+                next: { season: 1, episode: 2, position: 0, duration: 0, watched: false,
+                        updatedAt: "2026-09-01T00:00:00Z" },
+            })
+            shell.open(show, false, null)
+            const strip = findChild(shell, "episodes")
+            tryVerify(() => strip?.itemAtIndex(2) !== null, 5000, "episode cards")
+            verify(findChild(strip.itemAtIndex(0), "episodeSynopsis").visible, "watched episode shows synopsis")
+            verify(findChild(strip.itemAtIndex(1), "episodeSynopsis").visible, "next episode shows synopsis")
+            verify(!findChild(strip.itemAtIndex(2), "episodeSynopsis").visible, "future episode hides synopsis")
         }
 
         // Back from the player the page is where watching now goes on, not
@@ -240,7 +329,7 @@ Item {
         function test_thePageGoesOnFromWhatWasWatchedSince() {
             const show = series()
             keyClick(Qt.Key_Right)
-            compare(findChild(shell, "titlePlay").text, "Play S1 E2")
+            compare(findChild(shell, "titlePlay").text, "Play S1 E1")
             fakeCore.answer("GET", "/api/v1/progress/" + show.id, 200, {
                 entries: [{ season: 1, episode: 2, position: 0, duration: 2900, watched: true,
                             updatedAt: "2026-09-01T00:00:00Z" }],

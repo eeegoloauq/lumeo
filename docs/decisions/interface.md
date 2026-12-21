@@ -199,7 +199,8 @@ shelf into a table.
 Continue watching is the one shelf of wide cards: a title's backdrop with the
 title's logo overlaid inside (falling back to set text when no logo is
 present) and a soft bottom gradient holding a play glyph, a short progress bar,
-and the episode and time remaining (`S1, E1 · 47m left`). Keeping everything
+and the episode and remaining time (`S1, E1 · 47 min`, compact, without a
+trailing "left"). Keeping everything
 inside the 16:9 card keeps the row calm and legible without a caption stack
 underneath. The time shown is what remains rather than total runtime, because
 that is what decides whether there is time to finish it; the season and episode

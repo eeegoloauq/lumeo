@@ -148,6 +148,32 @@ QtObject {
                .filter(part => part !== "").join(" · ")
     }
 
+    // Short monochrome badges from the picked copy's parsed release name.
+    // Accessibility tags (CC/SDH/AD) are absent because providers do not say.
+    function qualityBadges(source) {
+        const r = source?.release
+        if (!r)
+            return []
+        const out = []
+        if (r.resolution === "4320p")
+            out.push("8K")
+        else if (r.resolution === "2160p")
+            out.push("4K")
+        else if (r.resolution === "1440p" || r.resolution === "1080p" || r.resolution === "720p")
+            out.push(r.resolution.toUpperCase())
+        for (const hdr of r.hdr ?? []) {
+            if (hdr === "DV" && !out.includes("DV"))
+                out.push("DV")
+            else if ((hdr === "HDR10+" || hdr === "HDR10" || hdr === "HLG") && !out.includes(hdr))
+                out.push(hdr)
+        }
+        if (r.atmos)
+            out.push("ATMOS")
+        if (r.channels)
+            out.push(r.channels)
+        return out
+    }
+
     // A provider's failure as what it means: a 403 is a block, not an empty
     // list, and a 503 an outage that goes away on its own.
     function providerFailure(failure) {
