@@ -4,9 +4,9 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Lumeo
 
-// One episode in a season's strip: text sits over a soft gradient inside the
-// 16:9 frame, with up to two lines of synopsis for watched episodes and the
-// next one to play. Clicking or Enter plays directly; ⋯, right-click and
+// One episode in a season's strip: compact text sits over a soft gradient
+// inside the 16:9 frame (no synopsis, which crowds compact cards and reads
+// poorly over stills). Clicking or Enter plays directly; ⋯, right-click and
 // Menu open TitleMenu for copy choice, download, watched and rating.
 AbstractButton {
     id: card
@@ -14,8 +14,6 @@ AbstractButton {
     required property var episode
     // Highlights the episode Play in the hero starts next.
     property bool current
-    // Show up to two lines of synopsis (watched episodes and next to play only).
-    property bool showSynopsis
     // Fallback duration label from the series metadata.
     property string runtime
     // How the still is shown: "show", "blur" until watched, or "hide".
@@ -39,7 +37,6 @@ AbstractButton {
 
     readonly property bool upcoming: !!episode.released && new Date(episode.released) > new Date()
     readonly property string named: Words.episodeTitle(episode)
-    readonly property bool hasSynopsis: showSynopsis && !!episode.overview
     readonly property string metaLine: {
         const parts = []
         const released = card.episode.released
@@ -149,20 +146,6 @@ AbstractButton {
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textCard
                 font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            Text {
-                objectName: "episodeSynopsis"
-                width: parent.width
-                visible: card.hasSynopsis
-                text: card.episode.overview ?? ""
-                color: Tokens.dim
-                font.family: Tokens.fontSans
-                font.pixelSize: 11
-                lineHeightMode: Text.FixedHeight
-                lineHeight: 14
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
                 elide: Text.ElideRight
             }
             Row {

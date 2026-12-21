@@ -309,15 +309,14 @@ The hero keeps one Play button for movies and series alike: it plays the film,
 the first aired episode, or where watching goes on (resume / next unwatched).
 When resuming part way through, the Play pill shows a play glyph, a short
 progress bar, and the remaining time, leaving the episode number out of the
-button itself. Beside the rating and facts in the hero, monochrome outlined
-text badges (`4K`, `1080p`, `DV`, `HDR10`, `HDR10+`, `ATMOS`, `5.1`, `7.1`)
-reflect the parsed release title of the copy Play currently picks
+button itself. Under the clamped two-line overview and its inline `More`
+toggle, monochrome outlined text badges (`4K`, `1080p`, `DV`, `HDR10`,
+`HDR10+`, `ATMOS`, `5.1`, `7.1`) sit on a row of their own, reflecting the
+parsed release title of the copy Play currently picks
 (`SourceChoice.sources[picked]`), never an inaccurate union of every copy an
 addon returned. Trademarked Dolby logos and accessibility badges (`CC`, `SDH`,
 `AD`) are omitted: the former carry trademark constraints, and the latter are
-not known before playback. While no source is listed yet, no badges appear. The
-title overview clamps in the hero with an inline `More` toggle to expand it
-in place without opening a separate modal.
+not known before playback. While no source is listed yet, no badges appear.
 
 Clicking or pressing Enter on an episode card starts that episode directly.
 Selecting a card no longer re-points the hero's Play button or fires debounced
@@ -330,9 +329,9 @@ white 2 px ring outside the still so it reads over any picture.
 
 A card puts its text over a soft bottom gradient inside the 16:9 frame:
 episode number, title, runtime or air date, and `⋯` for the menu, plus the
-eye and on-disk pill (`StatusMark`) in the top corner. Up to two lines of
-episode synopsis appear only for watched episodes and the next episode to
-play, keeping later unwatched episodes spoiler-free. The air date is shown
+eye and on-disk pill (`StatusMark`) in the top corner. Episode synopses are
+omitted from these compact cards because small copy over detailed stills reads
+poorly and clips mid-sentence. The air date is shown
 only when it means something — that the episode is not out yet, or that it
 landed in the last fortnight. On an episode from 2008 the date is trivia
 standing in a place where nothing needs to stand.

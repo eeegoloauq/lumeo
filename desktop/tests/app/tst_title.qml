@@ -287,7 +287,7 @@ Item {
             mouseClick(toggle)
             verify(findChild(titlePage, "overviewText").maximumLineCount > 10, "expanded")
             mouseClick(toggle)
-            compare(findChild(titlePage, "overviewText").maximumLineCount, 3)
+            compare(findChild(titlePage, "overviewText").maximumLineCount, 2)
         }
 
         // Resume pill displays a progress bar and remaining time without S/E text.
@@ -303,8 +303,8 @@ Item {
             verify(findChild(play, "playRemaining").text.includes("30"), findChild(play, "playRemaining").text)
         }
 
-        // Synopsis shows inside cards only for watched episodes and the next episode.
-        function test_episodeSynopsisOnlyOnWatchedAndNext() {
+        // Compact episode cards omit synopses so stills stay readable.
+        function test_episodeCardsOmitSynopsis() {
             const base = fakeCore.read("items.json").find(item => item.kind === "series")
             const show = Object.assign({}, base, {
                 episodes: base.episodes.map((e, i) => Object.assign({}, e, { overview: "Plot " + i }))
@@ -318,10 +318,8 @@ Item {
             })
             shell.open(show, false, null)
             const strip = findChild(shell, "episodes")
-            tryVerify(() => strip?.itemAtIndex(2) !== null, 5000, "episode cards")
-            verify(findChild(strip.itemAtIndex(0), "episodeSynopsis").visible, "watched episode shows synopsis")
-            verify(findChild(strip.itemAtIndex(1), "episodeSynopsis").visible, "next episode shows synopsis")
-            verify(!findChild(strip.itemAtIndex(2), "episodeSynopsis").visible, "future episode hides synopsis")
+            tryVerify(() => strip?.itemAtIndex(0) !== null, 5000, "episode cards")
+            verify(!findChild(strip.itemAtIndex(0), "episodeSynopsis"), "no synopsis inside compact card")
         }
 
         // Back from the player the page is where watching now goes on, not

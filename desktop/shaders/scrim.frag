@@ -35,9 +35,9 @@ void main() {
     // Light bottom-left corner wash behind the hero copy: keeps upper artwork
     // and trailers bright instead of casting a dark slab across half the frame.
     float left = ramp(uv.x, 0.0, 0.42, 0.45, 0.0) * smoothstep(0.35, 0.95, uv.y);
-    // Light shade under the floating bar, plus a smooth fall into the page
-    // along the foot where the type sits.
-    float fall = uv.y < 0.18 ? ramp(uv.y, 0.0, 0.18, 0.28, 0.0)
+    // Light shade under the floating bar (keeps white nav labels legible over
+    // bright skies and hair), plus a smooth fall into the page along the foot.
+    float fall = uv.y < 0.20 ? ramp(uv.y, 0.0, 0.20, 0.42, 0.0)
                              : smoothstep(0.58, 0.995, uv.y);
     float alpha = 1.0 - (1.0 - left) * (1.0 - fall);
 

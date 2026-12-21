@@ -362,6 +362,9 @@ ShellPage {
                                              * Screen.devicePixelRatio
                                 set("ytdl-format", MpvFacts.trailerFormat(Math.ceil(fill)))
                                 // Filling the banner as its artwork does, cut at the edges.
+                                // Bias framing toward the top so faces stay in view without
+                                // pinning letterboxed trailers flush against a black bar.
+                                set("video-align-y", -0.5)
                                 setFit(1)
                                 open(url = page.trailerUrls[0])
                             }
@@ -410,7 +413,7 @@ ShellPage {
                     width: parent.width
                     item: page.shown
                     overviewWidth: 560
-                    overviewLines: 3
+                    overviewLines: 2
                     overviewGap: 14
                     expandable: true
                     facts: {
@@ -499,7 +502,7 @@ ShellPage {
                 id: castText
                 objectName: "castLine"
                 anchors { right: parent.right; bottom: parent.bottom; rightMargin: Tokens.gutter; bottomMargin: 26 }
-                width: Math.min(340, Math.round(banner.width * 0.28))
+                width: Math.min(420, Math.round(banner.width * 0.34))
                 visible: page.castLine !== "" && banner.width >= 960
                 text: page.castLine
                 color: Tokens.dim
@@ -740,7 +743,6 @@ ShellPage {
 
                     episode: card.modelData
                     current: page.same(card.modelData, page.current)
-                    showSynopsis: (card.entry?.watched ?? false) || page.same(card.modelData, page.resumed)
                     runtime: page.shown.runtime ?? ""
                     // One stop for Tab: the current card, else the first.
                     focusPolicy: current || (card.index === 0 && page.current?.season !== page.season)

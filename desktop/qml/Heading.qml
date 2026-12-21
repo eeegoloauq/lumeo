@@ -81,32 +81,6 @@ Column {
             font.letterSpacing: 0.1
             elide: Text.ElideRight
         }
-        Repeater {
-            model: heading.badges
-
-            Rectangle {
-                id: badge
-                required property string modelData
-                height: 18
-                width: badgeText.implicitWidth + 10
-                y: Math.round((Tokens.textMeta - height) / 2) + 1
-                radius: 3
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.alpha(Tokens.text, 0.45)
-
-                Text {
-                    id: badgeText
-                    anchors.centerIn: parent
-                    text: badge.modelData
-                    color: Tokens.text
-                    font.family: Tokens.fontSans
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
-                    font.letterSpacing: 0.3
-                }
-            }
-        }
     }
     Item { width: 1; height: heading.overviewGap; visible: overview.visible }
     Text {
@@ -128,7 +102,7 @@ Column {
         id: toggle
         objectName: "overviewToggle"
         visible: heading.expandable && overview.visible && (overview.truncated || heading.expanded)
-        topPadding: 6
+        topPadding: 4
         bottomPadding: 2
         leftPadding: 0
         rightPadding: 0
@@ -142,6 +116,42 @@ Column {
             font.family: Tokens.fontSans
             font.pixelSize: Tokens.textData
             font.weight: Font.DemiBold
+        }
+    }
+    // Technical badges sit on their own quiet row beneath the overview so the
+    // facts line stays uncluttered and badges never crowd the genres.
+    Item { width: 1; height: 10; visible: badgeRow.visible }
+    Flow {
+        id: badgeRow
+        objectName: "qualityBadges"
+        width: parent.width
+        spacing: 6
+        visible: heading.badges.length > 0
+
+        Repeater {
+            model: heading.badges
+
+            Rectangle {
+                id: badge
+                required property string modelData
+                height: 18
+                width: badgeText.implicitWidth + 10
+                radius: 3
+                color: "transparent"
+                border.width: 1
+                border.color: Qt.alpha(Tokens.text, 0.45)
+
+                Text {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: badge.modelData
+                    color: Tokens.text
+                    font.family: Tokens.fontSans
+                    font.pixelSize: 10
+                    font.weight: Font.Bold
+                    font.letterSpacing: 0.3
+                }
+            }
         }
     }
 }

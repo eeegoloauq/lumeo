@@ -160,7 +160,7 @@ QtObject {
         else if (r.resolution === "2160p")
             out.push("4K")
         else if (r.resolution === "1440p" || r.resolution === "1080p" || r.resolution === "720p")
-            out.push(r.resolution.toUpperCase())
+            out.push(r.resolution)
         for (const hdr of r.hdr ?? []) {
             if (hdr === "DV" && !out.includes("DV"))
                 out.push("DV")
