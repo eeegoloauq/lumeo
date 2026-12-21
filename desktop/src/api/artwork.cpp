@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QImageReader>
+#include <QJSEngine>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPainter>
@@ -73,7 +74,12 @@ QImage blurred(const QImage &source) {
   return image;
 }
 
-QImage decode(const QByteArray &bytes, const QSize &requested, bool ink, bool blur) {
+struct Decoded {
+  QImage image;
+  double tone = -1.0;
+};
+
+Decoded decode(const QByteArray &bytes, const QSize &requested, bool ink, bool blur, bool measure) {
   QBuffer buffer;
   buffer.setData(bytes);
   QImageReader reader(&buffer);
@@ -81,15 +87,19 @@ QImage decode(const QByteArray &bytes, const QSize &requested, bool ink, bool bl
   reader.setScaledSize(fitted(reader.size(), requested));
   QImage image = reader.read();
   if (blur && !image.isNull())
-    return blurred(image);
-  if (!ink || image.isNull() || !Artwork::needsInk(image))
-    return image;
-  // The shape is the design; only the ink changes.
-  image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-  QPainter painter(&image);
-  painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-  painter.fillRect(image.rect(), Qt::white);
-  return image;
+    return {blurred(image), -1.0};
+  if (ink && !image.isNull() && Artwork::needsInk(image)) {
+    // The shape is the design; only the ink changes.
+    image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&image);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(image.rect(), Qt::white);
+    return {image, -1.0};
+  }
+  const double tone = measure && !image.isNull() && image.width() >= 480
+                          ? Artwork::copyLuminance(image)
+                          : -1.0;
+  return {image, tone};
 }
 
 // Fetched on the GUI thread, where the network lives, and decoded off it.
@@ -176,13 +186,17 @@ private:
   void decodeAndFinish(const QByteArray &bytes) {
     // Continued here only while this response is alive, which a test
     // holding one of its own may end first.
-    QtConcurrent::run(decode, bytes, m_requested, m_ink, m_blur)
-        .then(this, [this](const QImage &image) {
-          if (image.isNull()) {
+    const bool measure = !m_ink && !m_blur && m_patient;
+    const QString url = m_url.toString();
+    QtConcurrent::run(decode, bytes, m_requested, m_ink, m_blur, measure)
+        .then(this, [this, url](const Decoded &decoded) {
+          if (decoded.image.isNull()) {
             fail("not an image");
             return;
           }
-          m_image = image;
+          if (decoded.tone >= 0.0)
+            ArtworkTone::record(url, decoded.tone);
+          m_image = decoded.image;
           emit finished();
         });
   }
@@ -250,4 +264,72 @@ bool Artwork::needsInk(const QImage &logo) {
     }
   }
   return counted > 0 && sum / counted / 255 < 0.18;
+}
+
+double Artwork::copyLuminance(const QImage &image) {
+  if (image.isNull())
+    return 0.0;
+  constexpr int cols = 24;
+  constexpr int rows = 16;
+  const int w = image.width();
+  const int h = image.height();
+  std::vector<double> samples;
+  samples.reserve(cols * rows);
+  for (int row = 0; row < rows; ++row) {
+    const double fy = 0.30 + (0.88 - 0.30) * (row + 0.5) / rows;
+    const int y = std::clamp(int(fy * h), 0, h - 1);
+    for (int col = 0; col < cols; ++col) {
+      const double fx = 0.02 + (0.44 - 0.02) * (col + 0.5) / cols;
+      const int x = std::clamp(int(fx * w), 0, w - 1);
+      const QColor c = image.pixelColor(x, y);
+      samples.push_back(0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF());
+    }
+  }
+  const size_t idx = size_t(0.80 * (samples.size() - 1));
+  std::nth_element(samples.begin(), samples.begin() + ptrdiff_t(idx), samples.end());
+  return samples[idx];
+}
+
+ArtworkTone::ArtworkTone(QObject *parent) : QObject(parent) {}
+
+ArtworkTone *ArtworkTone::instance() {
+  static QPointer<ArtworkTone> s_instance;
+  if (!s_instance)
+    s_instance = new ArtworkTone(QCoreApplication::instance());
+  return s_instance;
+}
+
+ArtworkTone *ArtworkTone::create(QQmlEngine *, QJSEngine *jsEngine) {
+  ArtworkTone *tone = instance();
+  QJSEngine::setObjectOwnership(tone, QJSEngine::CppOwnership);
+  return tone;
+}
+
+double ArtworkTone::luminance(const QString &url) const {
+  return m_tones.value(url, 0.0);
+}
+
+void ArtworkTone::record(const QString &url, double luminance) {
+  if (url.isEmpty())
+    return;
+  ArtworkTone *tone = instance();
+  const auto existing = tone->m_tones.constFind(url);
+  if (existing != tone->m_tones.constEnd()) {
+    if (qFuzzyCompare(existing.value() + 1.0, luminance + 1.0))
+      return;
+    tone->m_tones[url] = luminance;
+    emit tone->measured(url, luminance);
+    return;
+  }
+  while (tone->m_order.size() >= maxEntries)
+    tone->m_tones.remove(tone->m_order.takeFirst());
+  tone->m_order.append(url);
+  tone->m_tones.insert(url, luminance);
+  emit tone->measured(url, luminance);
+}
+
+void ArtworkTone::clear() {
+  ArtworkTone *tone = instance();
+  tone->m_tones.clear();
+  tone->m_order.clear();
 }

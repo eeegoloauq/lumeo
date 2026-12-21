@@ -136,13 +136,15 @@ what it should not have is a percentage somebody liked.
 On top of the artwork, the scrim stays as light as arbitrary artwork allows.
 Curated catalogues can drop the wash almost entirely because their hero frames
 are chosen with dark lower corners; Cinemeta and Metahub return bright skies,
-busy posters, and trailers whose frames cut to white, so white type still
-needs a soft fall along the bottom edge and under the bar. It does not need a
-heavy dark slab across half the frame or a dim down the right side: the scrim
-backs only the corner where the type sits and the seam into the page, keeping
-both artwork and trailer close to their original brightness. The heading drops
-its heavy full-block shadow layer unless bright frames prove a lighter glyph
-shadow necessary.
+busy posters, and white backgrounds, so white type and logos still need a soft
+fall along the bottom edge and under the bar. It does not need a heavy dark slab
+across half the frame or a dim down the right side: the scrim stays at its light
+baseline on dark and mid-tone frames and only lifts the eased left-side wash
+behind the logo and overview when the decoded backdrop measures bright in that
+copy zone (`ArtworkTone`). While a trailer preview plays in place of the still
+backdrop, the extra boost eases back to the light baseline so dark trailers are
+not dimmed by a white poster. The heading stays without an offscreen shadow
+layer over the copy.
 
 Both are for the picture; what is written on it sets its own minimum. On a
 short window the floor is less than a title, a synopsis and the buttons, and a

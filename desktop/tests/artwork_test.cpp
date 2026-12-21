@@ -235,6 +235,59 @@ private slots:
       image.setPixelColor(x, 10, Qt::white);
     QVERIFY(!Artwork::needsInk(image));
   }
+
+  void copyLuminanceMeasuresOnlyTheLeftCopyZone() {
+    QImage image({640, 360}, QImage::Format_RGB32);
+    image.fill(Qt::black);
+    QCOMPARE(Artwork::copyLuminance(image), 0.0);
+    image.fill(Qt::white);
+    QCOMPARE(Artwork::copyLuminance(image), 1.0);
+
+    // Bright right half does not raise a dark copy zone.
+    image.fill(Qt::black);
+    for (int y = 0; y < image.height(); ++y)
+      for (int x = image.width() / 2; x < image.width(); ++x)
+        image.setPixelColor(x, y, Qt::white);
+    QVERIFY(Artwork::copyLuminance(image) < 0.05);
+
+    // White left copy zone reads bright even with a small dark silhouette.
+    image.fill(Qt::black);
+    for (int y = 0; y < image.height(); ++y)
+      for (int x = 0; x < image.width() / 2; ++x)
+        image.setPixelColor(x, y, Qt::white);
+    for (int y = int(0.75 * image.height()); y < image.height(); ++y)
+      for (int x = 0; x < int(0.15 * image.width()); ++x)
+        image.setPixelColor(x, y, Qt::black);
+    QVERIFY(Artwork::copyLuminance(image) > 0.95);
+  }
+
+  void bannerToneIsRecordedOnlyForLargeUnblurredArtwork() {
+    ArtworkTone::clear();
+    fake->file("/art/banner", png({640, 360}, Qt::white), "image/png");
+    fake->file("/art/poster", png({200, 300}, Qt::white), "image/png");
+    fake->file("/art/still", png({640, 360}, Qt::white), "image/png");
+    fake->file("/art/logo", png({640, 360}, Qt::white), "image/png");
+
+    Artwork art(false, true);
+    Artwork still(false, false);
+    Artwork logo(true, true);
+
+    QSignalSpy spy(ArtworkTone::instance(), &ArtworkTone::measured);
+    const QUrl bannerUrl = at("/art/banner");
+    QVERIFY(!fetch(art, bannerUrl).image.isNull());
+    QVERIFY(ArtworkTone::instance()->luminance(bannerUrl.toString()) > 0.95);
+    QCOMPARE(spy.count(), 1);
+
+    // Small posters, blurred banners, stills, and logos do not record tone.
+    QVERIFY(!fetch(art, at("/art/poster")).image.isNull());
+    QVERIFY(!fetch(art, at("/art/banner"), {}, "blur/").image.isNull());
+    QVERIFY(!fetch(still, at("/art/still")).image.isNull());
+    QVERIFY(!fetch(logo, at("/art/logo")).image.isNull());
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(ArtworkTone::instance()->luminance(at("/art/poster").toString()), 0.0);
+    QCOMPARE(ArtworkTone::instance()->luminance(at("/art/still").toString()), 0.0);
+    QCOMPARE(ArtworkTone::instance()->luminance(at("/art/logo").toString()), 0.0);
+  }
 };
 
 QTEST_MAIN(ArtworkTest)

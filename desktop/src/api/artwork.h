@@ -1,9 +1,14 @@
 #pragma once
 
+#include <QHash>
 #include <QList>
+#include <QObject>
 #include <QPointer>
 #include <QQuickAsyncImageProvider>
+#include <QStringList>
+#include <QtQml/qqmlregistration.h>
 
+class QJSEngine;
 class QNetworkAccessManager;
 class QQmlEngine;
 
@@ -42,6 +47,12 @@ public:
   // opaque pixels is below 0.18 (decisions/interface.md).
   static bool needsInk(const QImage &logo);
 
+  // The 80th-percentile perceptual luminance (0..1) of the left hero copy
+  // zone (x: 0.02..0.44, y: 0.30..0.88). Using an upper quantile keeps a
+  // small dark silhouette from hiding a bright background while ignoring
+  // tiny highlight speckles.
+  static double copyLuminance(const QImage &image);
+
   // The pause before each retry, in milliseconds, and between the patient
   // ones after them; tests shorten both.
   static QList<int> retryDelays;
@@ -51,4 +62,31 @@ private:
   bool m_ink;
   bool m_patient;
   QPointer<QNetworkAccessManager> m_network;
+};
+
+// Bounded cache of hero copy-zone luminance measured while banner artwork is
+// decoded, so the banner scrim adapts without reading textures back on the
+// GUI thread.
+class ArtworkTone : public QObject {
+  Q_OBJECT
+  QML_ELEMENT
+  QML_SINGLETON
+
+public:
+  explicit ArtworkTone(QObject *parent = nullptr);
+  static ArtworkTone *instance();
+  static ArtworkTone *create(QQmlEngine *engine, QJSEngine *jsEngine);
+
+  Q_INVOKABLE double luminance(const QString &url) const;
+
+  static void record(const QString &url, double luminance);
+  static void clear();
+
+signals:
+  void measured(const QString &url, double luminance);
+
+private:
+  static constexpr int maxEntries = 128;
+  QHash<QString, double> m_tones;
+  QStringList m_order;
 };

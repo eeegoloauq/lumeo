@@ -14,6 +14,9 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     // Tokens.page, which the washes fade into.
     vec4 ground;
+    // 0.0 keeps the light baseline; 1.0 lifts the eased left wash when the
+    // banner's copy zone is bright.
+    float boost;
 };
 
 // A ramp of opacity between two stops, flat outside them.
@@ -34,7 +37,12 @@ void main() {
 
     // Light bottom-left corner wash behind the hero copy: keeps upper artwork
     // and trailers bright instead of casting a dark slab across half the frame.
-    float left = ramp(uv.x, 0.0, 0.42, 0.45, 0.0) * smoothstep(0.35, 0.95, uv.y);
+    float baseLeft = ramp(uv.x, 0.0, 0.42, 0.45, 0.0) * smoothstep(0.35, 0.95, uv.y);
+    // Shouldered, eased wash for bright copy zones (e.g. white posters or sun
+    // flare): strong behind logo/overview, zero past x = 0.62 so the right
+    // half keeps its full brightness.
+    float brightLeft = 0.78 * (1.0 - smoothstep(0.08, 0.62, uv.x)) * smoothstep(0.14, 0.60, uv.y);
+    float left = mix(baseLeft, brightLeft, clamp(boost, 0.0, 1.0));
     // Light shade under the floating bar (keeps white nav labels legible over
     // bright skies and hair), plus a smooth fall into the page along the foot.
     float fall = uv.y < 0.20 ? ramp(uv.y, 0.0, 0.20, 0.42, 0.0)
