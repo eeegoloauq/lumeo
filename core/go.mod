@@ -10,7 +10,7 @@ godebug tlsmlkem=0
 
 require (
 	github.com/anacrolix/generics v0.3.0
-	github.com/anacrolix/torrent v1.66.1
+	github.com/anacrolix/torrent v1.66.2
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
