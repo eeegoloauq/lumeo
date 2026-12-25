@@ -86,6 +86,8 @@ github.com/anacrolix/torrent v1.64.0 h1:ixMp1QDLSqxbB3ccFaf5vsOD8QEXKqZMImydB0ZC
 github.com/anacrolix/torrent v1.64.0/go.mod h1:+jpvC1yUdChZa6yz+O0TaTpzQuceaasWUckxUpLWW54=
 github.com/anacrolix/torrent v1.66.1 h1:Gt/OHsCpbAGiU4x6AD8fesd5tKOkK7yYxMQMSdAkbmY=
 github.com/anacrolix/torrent v1.66.1/go.mod h1:CdCo+nMXysDa+/RPW9jcT5ZFOljKp94T6DZcYHc5OPw=
+github.com/anacrolix/torrent v1.66.2 h1:kBTHyb/XAU6V6Irdr3SD1Xul4j1p4cOsjYXTmqBotWg=
+github.com/anacrolix/torrent v1.66.2/go.mod h1:CdCo+nMXysDa+/RPW9jcT5ZFOljKp94T6DZcYHc5OPw=
 github.com/anacrolix/upnp v0.1.4 h1:+2t2KA6QOhm/49zeNyeVwDu1ZYS9dB9wfxyVvh/wk7U=
 github.com/anacrolix/upnp v0.1.4/go.mod h1:Qyhbqo69gwNWvEk1xNTXsS5j7hMHef9hdr984+9fIic=
 github.com/apache/thrift v0.12.0/go.mod h1:cp2SuWMxlEZw2r+iP2GNCdIi4C1qmUzdZFSVb+bacwQ=
