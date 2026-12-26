@@ -106,10 +106,35 @@ func (s *Server) rewriteAddons(r *http.Request, list []addons.Addon) error {
 }
 
 func (s *Server) registerArtwork(r *http.Request, urls map[string]string) error {
-	if s.artwork == nil {
+	if s.artwork == nil || len(urls) == 0 {
 		return nil
 	}
-	return s.artwork.RegisterArtwork(r.Context(), urls)
+	s.artworkRegMu.Lock()
+	var missing map[string]string
+	for key, raw := range urls {
+		if _, ok := s.artworkReg[key]; !ok {
+			if missing == nil {
+				missing = make(map[string]string, len(urls))
+			}
+			missing[key] = raw
+		}
+	}
+	s.artworkRegMu.Unlock()
+	if len(missing) == 0 {
+		return nil
+	}
+	if err := s.artwork.RegisterArtwork(r.Context(), missing); err != nil {
+		return err
+	}
+	s.artworkRegMu.Lock()
+	if len(s.artworkReg) > 50000 {
+		clear(s.artworkReg)
+	}
+	for key := range missing {
+		s.artworkReg[key] = struct{}{}
+	}
+	s.artworkRegMu.Unlock()
+	return nil
 }
 
 func (s *Server) artworkDir() string { return filepath.Join(s.cacheDir, "artwork") }

@@ -36,35 +36,36 @@ import (
 )
 
 type Server struct {
-	sources     func() []sources.Provider
-	catalog     *catalog.Service
-	downloads   *acquire.Manager
-	library     *library.Service
-	local       *local.Service
-	addr        string
-	subtitles   *subtitles.Service
-	prefs       *preferences.Service
-	progress    *progress.Service
-	watchlist   *watchlist.Service
-	ratings     *ratings.Service
-	addons      *addons.Service
-	searches    *searches.Service
-	personal    *personal.Service
-	about       About
-	updates     *update.Checker
-	token       string
-	publicURL   string
-	devices     *store.DB
-	certificate []byte
-	pairMu      sync.Mutex
-	pairCode    string
-	pairUntil   time.Time
-	log         *slog.Logger
-	artwork     *store.DB
-	cacheDir    string
-	// artworkFetches joins the requests for an image not cached yet.
+	sources        func() []sources.Provider
+	catalog        *catalog.Service
+	downloads      *acquire.Manager
+	library        *library.Service
+	local          *local.Service
+	addr           string
+	subtitles      *subtitles.Service
+	prefs          *preferences.Service
+	progress       *progress.Service
+	watchlist      *watchlist.Service
+	ratings        *ratings.Service
+	addons         *addons.Service
+	searches       *searches.Service
+	personal       *personal.Service
+	about          About
+	updates        *update.Checker
+	token          string
+	publicURL      string
+	devices        *store.DB
+	certificate    []byte
+	pairMu         sync.Mutex
+	pairCode       string
+	pairUntil      time.Time
+	log            *slog.Logger
+	artwork        *store.DB
+	cacheDir       string
 	artworkFetches *flight.Group[int]
 	artworkEvictMu sync.Mutex
+	artworkRegMu   sync.Mutex
+	artworkReg     map[string]struct{}
 
 	// hashes remembers the video hash of a download. Computing it reads the
 	// last 64 KiB of a file that is arriving front to back, so it is worth
@@ -133,31 +134,31 @@ func New(deps Deps, log *slog.Logger) *Server {
 		deps.Sources = func() []sources.Provider { return nil }
 	}
 	return &Server{
-		sources:     deps.Sources,
-		catalog:     deps.Catalog,
-		downloads:   deps.Downloads,
-		library:     deps.Library,
-		local:       deps.Local,
-		addr:        deps.Addr,
-		subtitles:   deps.Subtitles,
-		prefs:       deps.Preferences,
-		progress:    deps.Progress,
-		watchlist:   deps.Watchlist,
-		ratings:     deps.Ratings,
-		addons:      deps.Addons,
-		searches:    deps.Searches,
-		personal:    deps.Personal,
-		about:       deps.About,
-		updates:     deps.Updates,
-		token:       deps.Token,
-		publicURL:   deps.PublicURL,
-		certificate: deps.Certificate,
-		devices:     deps.Devices,
-		log:         log,
-		artwork:     deps.Artwork,
-		cacheDir:    deps.CacheDir,
-		hashes:      make(map[string]string),
-
+		sources:        deps.Sources,
+		catalog:        deps.Catalog,
+		downloads:      deps.Downloads,
+		library:        deps.Library,
+		local:          deps.Local,
+		addr:           deps.Addr,
+		subtitles:      deps.Subtitles,
+		prefs:          deps.Preferences,
+		progress:       deps.Progress,
+		watchlist:      deps.Watchlist,
+		ratings:        deps.Ratings,
+		addons:         deps.Addons,
+		searches:       deps.Searches,
+		personal:       deps.Personal,
+		about:          deps.About,
+		updates:        deps.Updates,
+		token:          deps.Token,
+		publicURL:      deps.PublicURL,
+		certificate:    deps.Certificate,
+		devices:        deps.Devices,
+		log:            log,
+		artwork:        deps.Artwork,
+		cacheDir:       deps.CacheDir,
+		hashes:         make(map[string]string),
+		artworkReg:     make(map[string]struct{}),
 		artworkFetches: flight.New[int](),
 	}
 }

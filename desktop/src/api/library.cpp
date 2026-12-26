@@ -39,15 +39,9 @@ void MyList::setKind(const QString &kind) {
 
 void MyList::load() {
   const int asking = ++m_loading;
-  // The shelves are asked at once and shown with the list, so the page does
-  // not move under the pointer when they come.
-  auto fresh = std::make_shared<std::optional<QJsonArray>>();
-  auto comingUp = std::make_shared<std::optional<QJsonArray>>();
-  auto list = std::make_shared<std::optional<Core::Reply>>();
-  auto show = [this, asking, fresh, comingUp, list] {
-    if (asking != m_loading || !fresh->has_value() || !comingUp->has_value() || !list->has_value())
+  m_core->get("/api/v1/list", {}, this, [this, asking](const Core::Reply &reply) {
+    if (asking != m_loading)
       return;
-    const Core::Reply &reply = **list;
     if (!reply.ok()) {
       // A list already on screen stays: it is a reading again that failed.
       if (m_status == Ready)
@@ -58,30 +52,33 @@ void MyList::load() {
       return;
     }
     const QJsonArray titles = reply.json()["items"].toArray();
-    const bool shelves = **fresh != m_fresh || **comingUp != m_comingUp;
-    if (m_status == Ready && titles == m_titles && !shelves)
+    if (m_status == Ready && titles == m_titles)
       return;
     m_titles = titles;
-    m_fresh = **fresh;
-    m_comingUp = **comingUp;
     m_status = Ready;
     m_error.clear();
     fill();
-    if (shelves)
-      emit shelvesChanged();
+    emit changed();
+  });
+  auto fresh = std::make_shared<std::optional<QJsonArray>>();
+  auto comingUp = std::make_shared<std::optional<QJsonArray>>();
+  auto showShelves = [this, asking, fresh, comingUp] {
+    if (asking != m_loading || !fresh->has_value() || !comingUp->has_value())
+      return;
+    if (**fresh == m_fresh && **comingUp == m_comingUp)
+      return;
+    m_fresh = **fresh;
+    m_comingUp = **comingUp;
+    emit shelvesChanged();
     emit changed();
   };
-  m_core->get("/api/v1/new-episodes", {}, this, [fresh, show](const Core::Reply &reply) {
+  m_core->get("/api/v1/new-episodes", {}, this, [fresh, showShelves](const Core::Reply &reply) {
     *fresh = reply.ok() ? reply.json()["items"].toArray() : QJsonArray();
-    show();
+    showShelves();
   });
-  m_core->get("/api/v1/coming-up", {}, this, [comingUp, show](const Core::Reply &reply) {
+  m_core->get("/api/v1/coming-up", {}, this, [comingUp, showShelves](const Core::Reply &reply) {
     *comingUp = reply.ok() ? reply.json()["items"].toArray() : QJsonArray();
-    show();
-  });
-  m_core->get("/api/v1/list", {}, this, [list, show](const Core::Reply &reply) {
-    *list = reply;
-    show();
+    showShelves();
   });
   if (m_status == Failed) {
     m_status = Loading;

@@ -272,6 +272,50 @@ func (d *DB) ItemsByIDs(ctx context.Context, ids []string) ([]catalog.MediaItem,
 	return result, nil
 }
 
+// ItemsWithState loads items and their cache state in batched SQL queries.
+func (d *DB) ItemsWithState(ctx context.Context, ids []string) (map[string]catalog.CachedItem, error) {
+	byID := make(map[string]catalog.CachedItem, len(ids))
+	const chunk = 500
+	for start := 0; start < len(ids); start += chunk {
+		batch := ids[start:min(start+chunk, len(ids))]
+		args := make([]any, len(batch))
+		for i, id := range batch {
+			args[i] = id
+		}
+		query := "SELECT id, payload, detailed, updated_at FROM items WHERE id IN (" +
+			strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",") + ")"
+		rows, err := d.db.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, fmt.Errorf("read items with state: %w", err)
+		}
+		for rows.Next() {
+			var id string
+			var payload []byte
+			var detailed bool
+			var updatedAt int64
+			if err := rows.Scan(&id, &payload, &detailed, &updatedAt); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("scan item with state: %w", err)
+			}
+			item, err := decodeItem(payload)
+			if err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("decode item %q: %w", id, err)
+			}
+			byID[id] = catalog.CachedItem{
+				Item:  item,
+				State: catalog.ItemState{Found: true, Detailed: detailed, UpdatedAt: fetchedAt(updatedAt)},
+			}
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("read items with state: %w", err)
+		}
+		rows.Close()
+	}
+	return byID, nil
+}
+
 func (d *DB) SavePage(ctx context.Context, key string, itemIDs []string) error {
 	payload, err := json.Marshal(itemIDs)
 	if err != nil {

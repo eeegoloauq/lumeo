@@ -57,6 +57,7 @@ public:
   // ones after them; tests shorten both.
   static QList<int> retryDelays;
   static int againEvery;
+  static void clearCache();
 
 private:
   bool m_ink;

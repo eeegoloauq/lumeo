@@ -6,11 +6,16 @@
 #include <QSGImageNode>
 
 Previews::Previews(const QString &url, const QStringList &headers, QObject *parent)
-    : QObject(parent), m_url(url), m_headers(headers) {}
+    : QObject(parent), m_url(url), m_headers(headers) {
+  m_idle.setSingleShot(true);
+  m_idle.setInterval(5000);
+  connect(&m_idle, &QTimer::timeout, this, &Previews::releaseGrabber);
+}
 
 Previews::~Previews() = default;
 
 void Previews::show(double seconds) {
+  m_idle.stop();
   m_shown = true;
   m_wanted = seconds;
   if (!m_grabber) {
@@ -19,6 +24,7 @@ void Previews::show(double seconds) {
       m_busy = false;
       next();
     });
+    connect(m_grabber, &FrameGrabber::failed, this, &Previews::releaseGrabber);
   }
   next();
 }
@@ -26,10 +32,20 @@ void Previews::show(double seconds) {
 void Previews::hide() {
   m_shown = false;
   m_wanted.reset();
+  if (m_grabber)
+    m_idle.start();
   if (m_frame.isNull())
     return;
   m_frame = {};
   emit frameChanged();
+}
+
+void Previews::releaseGrabber() {
+  if (!m_grabber)
+    return;
+  m_grabber->deleteLater();
+  m_grabber = nullptr;
+  m_busy = true;
 }
 
 void Previews::next() {

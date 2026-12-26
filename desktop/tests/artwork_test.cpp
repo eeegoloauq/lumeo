@@ -59,10 +59,20 @@ class ArtworkTest : public QObject {
 
 private slots:
   void init() {
+    Artwork::clearCache();
     fake = std::make_unique<FakeCore>();
     QVERIFY(fake->listen());
     Artwork::retryDelays = {20, 20, 20};
     Artwork::againEvery = 20;
+  }
+
+  void cachedArtworkServesFromMemoryWithoutRefetching() {
+    fake->file("/art/cached", png({120, 180}, Qt::blue, "JPEG"), "image/jpeg");
+    Artwork provider(false, true);
+    QCOMPARE(fetch(provider, at("/art/cached"), {120, 0}).image.size(), QSize(120, 180));
+    QCOMPARE(fake->requests().size(), 1);
+    QCOMPARE(fetch(provider, at("/art/cached"), {120, 0}).image.size(), QSize(120, 180));
+    QCOMPARE(fake->requests().size(), 1);
   }
 
   // Posters arrive about 660 px wide and are drawn at 160; at full size a
@@ -162,8 +172,9 @@ private slots:
     // The provider's manager is a child of the application; its finished
     // comes just before the response sees the 502 and starts the pause.
     bool answered = false;
+    QObject guard;
     for (auto *network : qApp->findChildren<QNetworkAccessManager *>())
-      connect(network, &QNetworkAccessManager::finished, this, [&answered] { answered = true; });
+      connect(network, &QNetworkAccessManager::finished, &guard, [&answered] { answered = true; });
     QTRY_VERIFY(answered);
     response->cancel();
     QVERIFY(finished.wait());

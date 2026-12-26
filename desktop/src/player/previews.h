@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QQuickItem>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 #include <optional>
 
@@ -38,10 +39,12 @@ signals:
 
 private:
   void next();
+  void releaseGrabber();
 
   QString m_url;
   QStringList m_headers;
   FrameGrabber *m_grabber = nullptr;
+  QTimer m_idle;
   std::optional<double> m_wanted;
   // Until the file is loaded, and for good if it fails to.
   bool m_busy = true;

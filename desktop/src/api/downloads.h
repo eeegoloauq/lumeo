@@ -24,6 +24,8 @@ class Downloads : public QObject {
   // What is actually moving: a failed or stopped download is not "1
   // downloading" with a frozen percentage.
   Q_PROPERTY(int running READ running NOTIFY listChanged)
+  // False while the window is hidden to the tray: idle polling pauses.
+  Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
 
 public:
   explicit Downloads(Core *core, QObject *parent = nullptr);
@@ -32,6 +34,8 @@ public:
   QVariantList all() const { return m_all; }
   const QJsonArray &list() const { return m_downloads; }
   int running() const { return m_running; }
+  bool active() const { return m_active; }
+  void setActive(bool active);
   // The mark on a poster, by title and by "title/season/episode" for the one
   // episode a card plays: {fraction} while any of it arrives, else {done}
   // when any of it is on disk; no entry when neither. A download paused or
@@ -71,6 +75,7 @@ public:
 signals:
   void listChanged();
   void marksChanged();
+  void activeChanged();
   // A download's catalogue title arrived, which itemOf() gives from now.
   void titlesChanged();
 
@@ -91,6 +96,7 @@ private:
   QHash<QString, QJsonObject> m_items;
   QVariantMap m_marks;
   QTimer m_poll;
+  bool m_active = true;
   // Moves with every answer put in the list: a poll asked before it answers
   // without it, and must not put the old state back.
   int m_adopted = 0;

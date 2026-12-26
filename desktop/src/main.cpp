@@ -12,6 +12,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSurfaceFormat>
+#include <QTimer>
 #include <QtQml/QQmlExtensionPlugin>
 #include <clocale>
 
@@ -58,10 +59,12 @@ int main(int argc, char *argv[]) {
   // has just set the one from the environment.
   std::setlocale(LC_NUMERIC, "C");
 
-  // Asked now: a title page needs to know what this machine decodes before
-  // anything plays.
-  MpvFacts::instance();
-  MpvFacts::updateYtdl();
+  // Defer libmpv/yt-dlp probing until after the first frame paints so startup
+  // does not block on synchronous mpv_initialize().
+  QTimer::singleShot(0, &app, [] {
+    MpvFacts::instance();
+    MpvFacts::updateYtdl();
+  });
 
   QQmlApplicationEngine engine;
   // The chosen language from the first frame, and every text again when

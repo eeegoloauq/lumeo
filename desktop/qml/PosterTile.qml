@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Effects
 import Lumeo
 import "format.js" as Format
 
@@ -45,14 +44,6 @@ AbstractButton {
     contentItem: Item {
         scale: tile.lifted ? 1.05 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
-        layer.enabled: tile.lifted
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: "#b3000000"
-            shadowBlur: 0.7
-            shadowVerticalOffset: 8
-            shadowHorizontalOffset: 0
-        }
 
         // Never a hole in the shelf: until the artwork arrives, and if it
         // never does, the tile is a card with the title on it.

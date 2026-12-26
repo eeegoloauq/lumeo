@@ -198,6 +198,16 @@ type Watching struct {
 	Upcoming *catalog.Episode `json:"upcoming"`
 }
 
+// HasAny reports whether any progress row exists for itemID without loading
+// the catalog item or sorting episodes.
+func (s *Service) HasAny(ctx context.Context, itemID string) (bool, error) {
+	entries, err := s.store.Progress(ctx, itemID)
+	if err != nil {
+		return false, err
+	}
+	return len(entries) > 0, nil
+}
+
 func (s *Service) Get(ctx context.Context, itemID string) (Watching, error) {
 	entries, err := s.store.Progress(ctx, itemID)
 	if err != nil {

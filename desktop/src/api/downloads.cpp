@@ -185,7 +185,25 @@ void Downloads::update() {
   }
 }
 
-void Downloads::schedule() { m_poll.start(m_running > 0 ? activeInterval : idleInterval); }
+void Downloads::setActive(bool active) {
+  if (m_active == active)
+    return;
+  m_active = active;
+  emit activeChanged();
+  if (m_active) {
+    refresh();
+  } else if (m_running == 0) {
+    m_poll.stop();
+  }
+}
+
+void Downloads::schedule() {
+  if (!m_active && m_running == 0) {
+    m_poll.stop();
+    return;
+  }
+  m_poll.start(m_running > 0 ? activeInterval : idleInterval);
+}
 
 DownloadMark::DownloadMark(Downloads *downloads, QObject *parent) : QObject(parent) {
   watch(downloads);

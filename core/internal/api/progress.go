@@ -29,7 +29,7 @@ func (s *Server) handlePutProgress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	before, err := s.progress.Get(r.Context(), id)
+	hadProgress, err := s.progress.HasAny(r.Context(), id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -49,15 +49,15 @@ func (s *Server) handlePutProgress(w http.ResponseWriter, r *http.Request) {
 	if s.library != nil && entry.Watched && entry.Position == 0 {
 		s.library.Kick()
 	}
-	s.listWhatIsWatched(r.Context(), id, before)
+	s.listWhatIsWatched(r.Context(), id, hadProgress)
 	writeJSON(w, http.StatusOK, entry)
 }
 
 // listWhatIsWatched puts a title someone starts watching in their list. Only
-// the first time, [before] having no entries: a title taken out of the list
-// stays out while it is being finished.
-func (s *Server) listWhatIsWatched(ctx context.Context, id string, before progress.Watching) {
-	if len(before.Entries) == 0 && s.watchlist != nil {
+// the first time, when there were no prior entries: a title taken out of the
+// list stays out while it is being finished.
+func (s *Server) listWhatIsWatched(ctx context.Context, id string, hadProgress bool) {
+	if !hadProgress && s.watchlist != nil {
 		if _, err := s.watchlist.Add(ctx, id); err != nil && !errors.Is(err, watchlist.ErrUnknown) {
 			s.log.Warn("adding to the list failed", "item", id, "err", err)
 		}
@@ -176,7 +176,7 @@ func (s *Server) handleWatchedThrough(w http.ResponseWriter, r *http.Request) {
 		through = &[2]int{*body.Season, *body.Episode}
 	}
 	id := r.PathValue("id")
-	before, err := s.progress.Get(r.Context(), id)
+	hadProgress, err := s.progress.HasAny(r.Context(), id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -197,7 +197,7 @@ func (s *Server) handleWatchedThrough(w http.ResponseWriter, r *http.Request) {
 	if s.library != nil {
 		s.library.Kick()
 	}
-	s.listWhatIsWatched(r.Context(), id, before)
+	s.listWhatIsWatched(r.Context(), id, hadProgress)
 	writeJSON(w, http.StatusOK, watching)
 }
 

@@ -359,11 +359,30 @@ func (s *Service) Known(ctx context.Context, id string) (bool, error) {
 // Cinemeta for each one never opened, and forty requests at once for a
 // library of forty series is what gets a free service to refuse us.
 func (s *Service) Cached(ctx context.Context, ids []string) ([]MediaItem, error) {
+	type batchStateStore interface {
+		ItemsWithState(ctx context.Context, ids []string) (map[string]CachedItem, error)
+	}
+	var batched map[string]CachedItem
+	if bs, ok := s.store.(batchStateStore); ok && len(ids) > 1 {
+		var err error
+		if batched, err = bs.ItemsWithState(ctx, ids); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]MediaItem, 0, len(ids))
 	for _, id := range ids {
-		item, state, err := s.store.Item(ctx, id)
-		if err != nil {
-			return nil, err
+		var item MediaItem
+		var state ItemState
+		if batched != nil {
+			if found, ok := batched[id]; ok {
+				item, state = found.Item, found.State
+			}
+		} else {
+			var err error
+			item, state, err = s.store.Item(ctx, id)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if !state.Found {
 			continue

@@ -204,6 +204,7 @@ ApplicationWindow {
 
     // Where the pages are, kept while the shell is not.
     readonly property Navigation navigation: Navigation {}
+    Binding { target: Downloads; property: "active"; value: window.visible }
 
     // The pages exist while the window is shown: hidden to the background
     // they would keep every picture, decoded and as a texture, and their

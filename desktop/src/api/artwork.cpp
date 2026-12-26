@@ -1,13 +1,17 @@
 #include "artwork.h"
+#include "folders.h"
 #include "pins.h"
 
 #include <QBasicTimer>
 #include <QBuffer>
+#include <QCache>
 #include <QCoreApplication>
 #include <QFile>
 #include <QImageReader>
 #include <QJSEngine>
+#include <QMutex>
 #include <QNetworkAccessManager>
+#include <QNetworkDiskCache>
 #include <QNetworkReply>
 #include <QPainter>
 #include <QQmlEngine>
@@ -21,6 +25,43 @@ QList<int> Artwork::retryDelays{2000, 6000, 20000};
 int Artwork::againEvery = 60000;
 
 namespace {
+
+// Bounded in-memory cache of decoded artwork (48 MiB), keyed by
+// (ink, blur, requestedSize, url) so switching tabs/pages serves posters
+// instantly without HTTP round-trips or CPU JPEG/WebP re-decoding.
+QMutex &imageCacheMutex() {
+  static QMutex mutex;
+  return mutex;
+}
+
+QCache<QString, QImage> &imageCache() {
+  static QCache<QString, QImage> cache(48 * 1024 * 1024);
+  return cache;
+}
+
+QString cacheKey(bool ink, bool blur, const QSize &requested, const QUrl &url) {
+  return QStringLiteral("%1:%2:%3x%4:%5")
+      .arg(ink ? 1 : 0)
+      .arg(blur ? 1 : 0)
+      .arg(requested.width())
+      .arg(requested.height())
+      .arg(url.toString());
+}
+
+QNetworkAccessManager *sharedArtworkNetwork() {
+  static QPointer<QNetworkAccessManager> s_network;
+  if (!s_network) {
+    s_network = new QNetworkAccessManager(QCoreApplication::instance());
+    const QString dir = Folders::cache();
+    if (!dir.isEmpty()) {
+      auto *disk = new QNetworkDiskCache(s_network);
+      disk->setCacheDirectory(dir + "/artwork-http");
+      disk->setMaximumCacheSize(128LL * 1024 * 1024);
+      s_network->setCache(disk);
+    }
+  }
+  return s_network;
+}
 
 // The largest size within [requested] that keeps [original]'s shape, a side
 // left out following the other, and never larger than the original.
@@ -111,6 +152,15 @@ public:
         m_blur(blur) {}
 
   void fetch() {
+    const QString key = cacheKey(m_ink, m_blur, m_requested, m_url);
+    {
+      QMutexLocker lock(&imageCacheMutex());
+      if (const QImage *hit = imageCache().object(key)) {
+        m_image = *hit;
+        emit finished();
+        return;
+      }
+    }
     if (m_url.isLocalFile()) {
       QPointer<Response> self(this);
       const QString path = m_url.toLocalFile();
@@ -210,6 +260,13 @@ private:
           }
           if (decoded.tone >= 0.0)
             ArtworkTone::record(url, decoded.tone);
+          {
+            const qsizetype bytes = std::max<qsizetype>(1, decoded.image.sizeInBytes());
+            QMutexLocker lock(&imageCacheMutex());
+            if (bytes <= imageCache().maxCost())
+              imageCache().insert(cacheKey(self->m_ink, self->m_blur, self->m_requested, self->m_url),
+                                  new QImage(decoded.image), int(bytes));
+          }
           self->m_image = decoded.image;
           emit self->finished();
         }, Qt::QueuedConnection);
@@ -238,8 +295,12 @@ private:
 } // namespace
 
 Artwork::Artwork(bool ink, bool patient)
-    : m_ink(ink), m_patient(patient),
-      m_network(new QNetworkAccessManager(QCoreApplication::instance())) {}
+    : m_ink(ink), m_patient(patient), m_network(sharedArtworkNetwork()) {}
+
+void Artwork::clearCache() {
+  QMutexLocker lock(&imageCacheMutex());
+  imageCache().clear();
+}
 
 void Artwork::install(QQmlEngine *engine) {
   engine->addImageProvider("artwork", new Artwork(false, true));

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import Lumeo
 
 // The chrome that stays: Back, the wordmark, search and the places. It has
@@ -46,16 +45,6 @@ Item {
     Item {
         id: controls
         anchors.fill: parent
-        // Over a frame we do not control the type keeps a shadow under it,
-        // or the bar disappears into a bright banner.
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: "#cc000000"
-            shadowBlur: 0.5
-            shadowHorizontalOffset: 0
-            shadowVerticalOffset: 0
-        }
 
         // In the margin before the wordmark, which stays where it is on
         // every page; no fill at rest, or a circle would touch it.

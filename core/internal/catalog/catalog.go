@@ -118,6 +118,12 @@ type ItemState struct {
 	UpdatedAt time.Time
 }
 
+// CachedItem pairs an item with its cache metadata for batched reads.
+type CachedItem struct {
+	Item  MediaItem
+	State ItemState
+}
+
 // Store persists the catalog. It owns internal ids: UpsertItems matches each
 // item on ExternalIDs[namespace], mints an id when it is new, and returns the
 // items with ID filled in.
