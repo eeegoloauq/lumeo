@@ -4,7 +4,6 @@
 package api
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -28,7 +27,6 @@ import (
 	"github.com/eeegoloauq/lumeo/core/internal/preferences"
 	"github.com/eeegoloauq/lumeo/core/internal/progress"
 	"github.com/eeegoloauq/lumeo/core/internal/ratings"
-	"github.com/eeegoloauq/lumeo/core/internal/remote"
 	"github.com/eeegoloauq/lumeo/core/internal/searches"
 	"github.com/eeegoloauq/lumeo/core/internal/sources"
 	"github.com/eeegoloauq/lumeo/core/internal/store"
@@ -64,13 +62,6 @@ type Server struct {
 	log         *slog.Logger
 	artwork     *store.DB
 	cacheDir    string
-	dataDir     string
-	remote      *remote.Server
-	// mode is remote.ModeMedia on a server that leaves its devices'
-	// personal data on them (mode.go).
-	mode string
-	// holdsKick asks KeepHolds for a pass.
-	holdsKick chan struct{}
 	// artworkFetches joins the requests for an image not cached yet.
 	artworkFetches *flight.Group[int]
 
@@ -94,10 +85,6 @@ type About struct {
 	// DownloadDir is where new downloads go; a core with downloads answers
 	// with theirs, which the preferences can move while it runs.
 	DownloadDir string `json:"downloadDir,omitempty"`
-	// Linked is a core forwarding to a media server, where its downloads go
-	// and which keeps them by this device's keep rules: its own folder,
-	// limits and keep policy hold nothing new.
-	Linked bool `json:"linked,omitempty"`
 	// LogPath is the file the core's log goes to, when it is one; a log
 	// that goes to the journal or a terminal has no path to show.
 	LogPath string `json:"logPath,omitempty"`
@@ -135,17 +122,8 @@ type Deps struct {
 	Devices   *store.DB
 	Artwork   *store.DB
 	CacheDir  string
-	// DataDir holds the link to a server (remote.FileName), which the
-	// client sets through /link; empty refuses those routes.
-	DataDir string
-	// Remote is the server this core forwards to, nil for one that holds
-	// everything itself (remote.go).
-	Remote *remote.Server
-	// Mode is "media" for a server whose devices keep their viewers' data
-	// themselves; "full" or empty keeps it here.
-	Mode string
 	// Certificate is the DER of the core's own TLS certificate, nil when it
-	// serves plain HTTP: pairing binds the code to it (remote.DeviceProof).
+	// serves plain HTTP: pairing binds the code to it (deviceProof).
 	Certificate []byte
 }
 
@@ -177,12 +155,7 @@ func New(deps Deps, log *slog.Logger) *Server {
 		log:         log,
 		artwork:     deps.Artwork,
 		cacheDir:    deps.CacheDir,
-		dataDir:     deps.DataDir,
 		hashes:      make(map[string]string),
-		remote:      deps.Remote,
-		mode:        deps.Mode,
-
-		holdsKick: make(chan struct{}, 1),
 
 		artworkFetches: flight.New[int](),
 	}
@@ -199,75 +172,68 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/pairings", s.handlePairing)
 	mux.HandleFunc("GET /api/v1/devices", s.handleDevices)
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", s.handleRevokeDevice)
-	mux.HandleFunc("GET /api/v1/link", s.handleLink)
-	mux.HandleFunc("PUT /api/v1/link", s.handlePutLink)
-	mux.HandleFunc("PATCH /api/v1/link", s.handleUseLink)
-	mux.HandleFunc("DELETE /api/v1/link", s.handleUnlink)
-	mux.HandleFunc("GET /healthz", s.forwarded(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "providers": len(s.sources())})
-	}, s.remoteHealth))
+	})
 	mux.HandleFunc("GET /api/v1/catalogs", s.handleCatalogs)
 	mux.HandleFunc("GET /api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("GET /api/v1/search", s.handleSearch)
-	mux.HandleFunc("GET /api/v1/searches", s.viewerData(s.handleSearches))
-	mux.HandleFunc("POST /api/v1/searches", s.viewerData(s.handleRecordSearch))
-	mux.HandleFunc("DELETE /api/v1/searches", s.viewerData(s.handleForgetSearches))
+	mux.HandleFunc("GET /api/v1/searches", s.handleSearches)
+	mux.HandleFunc("POST /api/v1/searches", s.handleRecordSearch)
+	mux.HandleFunc("DELETE /api/v1/searches", s.handleForgetSearches)
 	mux.HandleFunc("GET /api/v1/find", s.handleFind)
 	mux.HandleFunc("GET /api/v1/items/{id}", s.handleItem)
 	mux.HandleFunc("GET /api/v1/items/{id}/after", s.handleEpisodeAfter)
-	mux.HandleFunc("GET /api/v1/items/{id}/folders", s.forwarded(s.handleFolders, s.remoteFolders))
-	mux.HandleFunc("POST /api/v1/items/{id}/folders", s.viewerData(s.handleLinkFolder))
-	mux.HandleFunc("GET /api/v1/sources", s.forwarded(s.handleSources, s.remoteSources))
-	mux.HandleFunc("GET /api/v1/subtitles", s.forwarded(s.handleSubtitles, s.remoteSubtitles))
-	mux.HandleFunc("GET /api/v1/subtitles/{token}", s.forwarded(s.handleSubtitleFile, s.remoteSubtitleFile))
-	mux.HandleFunc("GET /api/v1/downloads/{id}/subtitles", s.eitherDownload(s.handleKeptSubtitles, s.forward))
-	mux.HandleFunc("GET /api/v1/downloads/{id}/subtitles/{file}", s.eitherDownload(s.handleKeptSubtitle, s.forward))
-	mux.HandleFunc("GET /api/v1/preferences", s.viewerData(s.handlePreferences))
-	mux.HandleFunc("PATCH /api/v1/preferences", s.viewerData(s.holdsChange(s.handlePatchPreferences)))
-	mux.HandleFunc("DELETE /api/v1/preferences", s.viewerData(s.holdsChange(s.handleResetPreferences)))
+	mux.HandleFunc("GET /api/v1/items/{id}/folders", s.handleFolders)
+	mux.HandleFunc("POST /api/v1/items/{id}/folders", s.handleLinkFolder)
+	mux.HandleFunc("GET /api/v1/sources", s.handleSources)
+	mux.HandleFunc("GET /api/v1/subtitles", s.handleSubtitles)
+	mux.HandleFunc("GET /api/v1/subtitles/{token}", s.handleSubtitleFile)
+	mux.HandleFunc("GET /api/v1/downloads/{id}/subtitles", s.handleKeptSubtitles)
+	mux.HandleFunc("GET /api/v1/downloads/{id}/subtitles/{file}", s.handleKeptSubtitle)
+	mux.HandleFunc("GET /api/v1/preferences", s.handlePreferences)
+	mux.HandleFunc("PATCH /api/v1/preferences", s.handlePatchPreferences)
+	mux.HandleFunc("DELETE /api/v1/preferences", s.handleResetPreferences)
 	mux.HandleFunc("GET /api/v1/preferences/languages", s.handlePreferenceLanguages)
 	mux.HandleFunc("GET /api/v1/about", s.handleAbout)
 	mux.HandleFunc("GET /api/v1/update", s.handleUpdate)
-	mux.HandleFunc("GET /api/v1/storage", s.forwarded(s.handleStorage, s.remoteStorage))
-	mux.HandleFunc("DELETE /api/v1/cache", s.forwarded(s.handleClearCache, s.remoteClearCache))
-	mux.HandleFunc("DELETE /api/v1/storage", s.forwarded(s.handleClearStorage, s.remoteClearStorage))
-	mux.HandleFunc("PUT /api/v1/progress/{id}", s.viewerData(s.holdsChange(s.handlePutProgress)))
-	mux.HandleFunc("GET /api/v1/progress/{id}", s.viewerData(s.handleProgress))
-	mux.HandleFunc("POST /api/v1/progress/{id}/watched-through", s.viewerData(s.holdsChange(s.handleWatchedThrough)))
-	mux.HandleFunc("DELETE /api/v1/progress/{id}", s.viewerData(s.holdsChange(s.handleDeleteProgress)))
-	mux.HandleFunc("GET /api/v1/continue", s.viewerData(s.handleContinue))
-	mux.HandleFunc("DELETE /api/v1/continue/{id}", s.viewerData(s.handleHideFromContinue))
-	mux.HandleFunc("GET /api/v1/history", s.viewerData(s.handleHistory))
-	mux.HandleFunc("GET /api/v1/finished", s.viewerData(s.handleFinished))
-	mux.HandleFunc("GET /api/v1/personal", s.viewerData(s.handleExportPersonal))
-	mux.HandleFunc("POST /api/v1/personal", s.viewerData(s.holdsChange(s.handleImportPersonal)))
-	mux.HandleFunc("GET /api/v1/list", s.viewerData(s.handleList))
-	mux.HandleFunc("GET /api/v1/list/{id}", s.viewerData(s.handleListEntry))
-	mux.HandleFunc("PUT /api/v1/list/{id}", s.viewerData(s.handleAddToList))
-	mux.HandleFunc("DELETE /api/v1/list/{id}", s.viewerData(s.handleRemoveFromList))
-	mux.HandleFunc("GET /api/v1/new-episodes", s.viewerData(s.shelf((*watchlist.Service).NewEpisodes)))
-	mux.HandleFunc("GET /api/v1/coming-up", s.viewerData(s.shelf((*watchlist.Service).ComingUp)))
-	mux.HandleFunc("GET /api/v1/ratings/{id}", s.viewerData(s.handleRatings))
-	// A score marks what was scored as watched (markScored).
-	mux.HandleFunc("PUT /api/v1/ratings/{id}", s.viewerData(s.holdsChange(s.handleRate)))
-	mux.HandleFunc("DELETE /api/v1/ratings/{id}", s.viewerData(s.handleUnrate))
-	mux.HandleFunc("GET /api/v1/choices/{id}", s.viewerData(s.handleChoice))
-	// A subtitle track picked is a language to keep with the downloads.
-	mux.HandleFunc("PATCH /api/v1/choices/{id}", s.viewerData(s.holdsChange(s.handlePatchChoice)))
-	mux.HandleFunc("GET /api/v1/addons", s.forwarded(s.handleAddons, s.forward))
-	mux.HandleFunc("POST /api/v1/addons", s.forwarded(s.handleAddAddon, s.forward))
-	mux.HandleFunc("PATCH /api/v1/addons/{id}", s.forwarded(s.handlePatchAddon, s.forward))
-	mux.HandleFunc("DELETE /api/v1/addons/{id}", s.forwarded(s.handleRemoveAddon, s.forward))
-	mux.HandleFunc("POST /api/v1/downloads", s.forwarded(s.handleStartDownload, s.remoteStartDownload))
-	mux.HandleFunc("POST /api/v1/local", s.viewerData(s.handleLocal))
-	mux.HandleFunc("GET /api/v1/downloads", s.forwarded(s.handleDownloads, s.remoteDownloads))
-	mux.HandleFunc("GET /api/v1/downloads/{id}", s.eitherDownload(s.handleDownload, s.remoteDownload))
-	mux.HandleFunc("PATCH /api/v1/downloads/{id}", s.eitherDownload(s.handlePatchDownload, s.remoteDownload))
-	mux.HandleFunc("PUT /api/v1/downloads/{id}/hold", s.handlePutHold)
-	mux.HandleFunc("DELETE /api/v1/downloads/{id}", s.eitherDownload(s.handleRemoveDownload, s.forward))
+	mux.HandleFunc("GET /api/v1/storage", s.handleStorage)
+	mux.HandleFunc("DELETE /api/v1/cache", s.handleClearCache)
+	mux.HandleFunc("DELETE /api/v1/storage", s.handleClearStorage)
+	mux.HandleFunc("PUT /api/v1/progress/{id}", s.handlePutProgress)
+	mux.HandleFunc("GET /api/v1/progress/{id}", s.handleProgress)
+	mux.HandleFunc("POST /api/v1/progress/{id}/watched-through", s.handleWatchedThrough)
+	mux.HandleFunc("DELETE /api/v1/progress/{id}", s.handleDeleteProgress)
+	mux.HandleFunc("GET /api/v1/continue", s.handleContinue)
+	mux.HandleFunc("DELETE /api/v1/continue/{id}", s.handleHideFromContinue)
+	mux.HandleFunc("GET /api/v1/history", s.handleHistory)
+	mux.HandleFunc("GET /api/v1/finished", s.handleFinished)
+	mux.HandleFunc("GET /api/v1/personal", s.handleExportPersonal)
+	mux.HandleFunc("POST /api/v1/personal", s.handleImportPersonal)
+	mux.HandleFunc("GET /api/v1/list", s.handleList)
+	mux.HandleFunc("GET /api/v1/list/{id}", s.handleListEntry)
+	mux.HandleFunc("PUT /api/v1/list/{id}", s.handleAddToList)
+	mux.HandleFunc("DELETE /api/v1/list/{id}", s.handleRemoveFromList)
+	mux.HandleFunc("GET /api/v1/new-episodes", s.shelf((*watchlist.Service).NewEpisodes))
+	mux.HandleFunc("GET /api/v1/coming-up", s.shelf((*watchlist.Service).ComingUp))
+	mux.HandleFunc("GET /api/v1/ratings/{id}", s.handleRatings)
+	mux.HandleFunc("PUT /api/v1/ratings/{id}", s.handleRate)
+	mux.HandleFunc("DELETE /api/v1/ratings/{id}", s.handleUnrate)
+	mux.HandleFunc("GET /api/v1/choices/{id}", s.handleChoice)
+	mux.HandleFunc("PATCH /api/v1/choices/{id}", s.handlePatchChoice)
+	mux.HandleFunc("GET /api/v1/addons", s.handleAddons)
+	mux.HandleFunc("POST /api/v1/addons", s.handleAddAddon)
+	mux.HandleFunc("PATCH /api/v1/addons/{id}", s.handlePatchAddon)
+	mux.HandleFunc("DELETE /api/v1/addons/{id}", s.handleRemoveAddon)
+	mux.HandleFunc("POST /api/v1/downloads", s.handleStartDownload)
+	mux.HandleFunc("POST /api/v1/local", s.handleLocal)
+	mux.HandleFunc("GET /api/v1/downloads", s.handleDownloads)
+	mux.HandleFunc("GET /api/v1/downloads/{id}", s.handleDownload)
+	mux.HandleFunc("PATCH /api/v1/downloads/{id}", s.handlePatchDownload)
+	mux.HandleFunc("DELETE /api/v1/downloads/{id}", s.handleRemoveDownload)
 	// GET also serves HEAD, which players use to learn the size before they
 	// commit to a byte range.
-	mux.HandleFunc("GET /api/v1/downloads/{id}/stream", s.eitherDownload(s.handleStream, s.forward))
+	mux.HandleFunc("GET /api/v1/downloads/{id}/stream", s.handleStream)
 	root := http.NewServeMux()
 	root.HandleFunc("POST /api/v1/pair", s.handlePair)
 	// Artwork is the one route without the token: an image widget fetches
@@ -285,13 +251,13 @@ func (s *Server) Handler() http.Handler {
 	// to 127.0.0.1 would otherwise read the API, local files included.
 	listenHost, _, err := net.SplitHostPort(s.addr)
 	if ip := net.ParseIP(listenHost); err != nil || listenHost != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return s.stampMode(handler)
+		return handler
 	}
 	publicHost := ""
 	if public, err := url.Parse(s.publicURL); err == nil {
 		publicHost = public.Hostname()
 	}
-	return s.stampMode(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
@@ -303,7 +269,7 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		handler.ServeHTTP(w, r)
-	}))
+	})
 }
 
 // requireToken lets through the requests that carry the token.
@@ -316,15 +282,13 @@ func (s *Server) requireToken(next http.Handler) http.Handler {
 		got := []byte(r.Header.Get("Authorization"))
 		valid := subtle.ConstantTimeCompare(got, want) == 1
 		if !valid && s.devices != nil && strings.HasPrefix(string(got), "Bearer ") {
-			device, found, err := s.devices.DeviceByToken(r.Context(), strings.TrimPrefix(string(got), "Bearer "))
+			_, found, err := s.devices.DeviceByToken(r.Context(), strings.TrimPrefix(string(got), "Bearer "))
 			if err != nil {
 				s.log.Error("check device token", "err", err)
 				writeError(w, http.StatusServiceUnavailable, "authentication unavailable")
 				return
 			}
-			if valid = found; valid {
-				r = r.WithContext(context.WithValue(r.Context(), deviceKey{}, device))
-			}
+			valid = found
 		}
 		if !valid {
 			w.Header().Set("WWW-Authenticate", "Bearer")
@@ -337,13 +301,8 @@ func (s *Server) requireToken(next http.Handler) http.Handler {
 
 func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
 	about := s.about
-	about.Linked = s.remote != nil
 	if s.downloads != nil {
 		about.DownloadDir = s.downloads.Dir()
-	}
-	// The folders of a media server are its owner's, on the owner's machine.
-	if !s.viewerHere(r) {
-		about.DataDir, about.DownloadDir = "", ""
 	}
 	writeJSON(w, http.StatusOK, about)
 }

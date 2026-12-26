@@ -8,7 +8,6 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -204,7 +203,7 @@ func (s *Service) Clean(ctx context.Context) error {
 		s.mu.Unlock()
 	}
 	rows := s.downloads.List(ctx)
-	candidates, err := s.finished(ctx, rows, prefs, now)
+	candidates, err := s.finished(ctx, rows)
 	if err != nil {
 		return err
 	}
@@ -218,11 +217,11 @@ func (s *Service) Clean(ctx context.Context) error {
 		// The settle time again, from the progress row: a core started again
 		// has no memory of the stream, and an episode finished just before
 		// the app was closed would otherwise go on the very first pass.
-		if !c.lapsed && now.Sub(c.watched) < settle {
+		if now.Sub(c.watched) < settle {
 			continue
 		}
-		expired := c.lapsed || !c.held && (prefs.Keep == "watched" ||
-			prefs.Keep == "days" && now.Sub(c.watched) >= time.Duration(prefs.KeepDays)*day)
+		expired := prefs.Keep == "watched" ||
+			prefs.Keep == "days" && now.Sub(c.watched) >= time.Duration(prefs.KeepDays)*day
 		over := prefs.DiskLimit > 0 && used > prefs.DiskLimit
 		if !expired && !over {
 			continue
@@ -234,49 +233,10 @@ func (s *Service) Clean(ctx context.Context) error {
 		}
 		if freed {
 			used -= own[c.row.ID]
-			if c.lapsed {
-				s.log.Info("freed a download no device holds any more", "download", c.row.ID, "name", c.row.Name)
-			} else {
-				s.log.Info("freed a watched download", "download", c.row.ID, "name", c.row.Name, "expired", expired, "over", over)
-			}
+			s.log.Info("freed a watched download", "download", c.row.ID, "name", c.row.Name, "expired", expired, "over", over)
 		}
 	}
 	return nil
-}
-
-// Released frees a download a device of a media server let go of, at once
-// when no hold on it lasts and the viewer here has no say in it: the device
-// deleted it, and leaving it for the next pass would show it there still. A
-// stream still open, from another device, keeps it until a pass after it
-// settles. freed says whether it went.
-func (s *Service) Released(ctx context.Context, id string) (freed bool, err error) {
-	prefs, err := s.prefs.Get(ctx)
-	if err != nil {
-		return false, err
-	}
-	rows := s.downloads.List(ctx)
-	i := slices.IndexFunc(rows, func(row acquire.Download) bool { return row.ID == id })
-	if i < 0 {
-		return false, nil
-	}
-	candidates, err := s.finished(ctx, rows[i:i+1], prefs, s.now())
-	if err != nil || len(candidates) == 0 || !candidates[0].lapsed {
-		return false, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, playing := s.streams[id]; playing {
-		s.Kick()
-		return false, nil
-	}
-	if err := s.downloads.Remove(ctx, id, true); err != nil {
-		if errors.Is(err, acquire.ErrNotFound) {
-			return false, nil
-		}
-		return false, err
-	}
-	s.log.Info("freed a download its devices let go of", "download", id, "name", rows[i].Name)
-	return true, nil
 }
 
 // dropReplaced pauses the unfinished copies of an episode once another copy
@@ -371,7 +331,7 @@ func (s *Service) Room(ctx context.Context) (disk, limit int64, err error) {
 	if prefs.DiskLimit == 0 {
 		return disk, math.MaxInt64, nil
 	}
-	candidates, err := s.finished(ctx, rows, prefs, s.now())
+	candidates, err := s.finished(ctx, rows)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -422,105 +382,32 @@ func defaultLimit(free uint64, used int64) int64 {
 type candidate struct {
 	row     acquire.Download
 	watched time.Time
-	// held is a download devices of a media server hold, which goes by their
-	// keep rules rather than by Keep; lapsed, one none of whose holds lasts
-	// any more, which goes whatever Keep says.
-	held, lapsed bool
 }
 
-// finished is what of rows the policy may free, the longest watched first. A
-// download is watched once everyone with a say in it has watched it: the
-// viewer whose progress is kept here, when they have an entry for the
-// episode, and every device whose hold on it lasts on a media server, whose
-// viewer's progress is kept on the device. It counts from the latest of them.
-// A watched entry with a position is a rewatch under way. A held download no
-// hold lasts on is the viewer's here when they watched it, and lapsed when
-// they have no say.
-func (s *Service) finished(ctx context.Context, rows []acquire.Download, prefs preferences.Preferences, now time.Time) ([]candidate, error) {
+// finished is what of rows the policy may free, the longest watched first.
+// A watched entry with a position is a rewatch under way.
+func (s *Service) finished(ctx context.Context, rows []acquire.Download) ([]candidate, error) {
 	entries, err := s.progress.AllProgress(ctx)
 	if err != nil {
 		return nil, err
 	}
-	type say struct {
-		watched bool
-		at      time.Time
-	}
-	own := make(map[episode]say)
+	own := make(map[episode]time.Time)
 	for _, entry := range entries {
-		own[episode{entry.ItemID, entry.Season, entry.Episode}] = say{entry.Watched && entry.Position == 0, entry.UpdatedAt}
+		if entry.Watched && entry.Position == 0 {
+			own[episode{entry.ItemID, entry.Season, entry.Episode}] = entry.UpdatedAt
+		}
 	}
 	var candidates []candidate
 	for _, row := range rows {
 		if row.Locator.Scheme == "file" || row.ItemID == "" {
 			continue
 		}
-		mine, said := own[episodeOf(row)]
-		if said && !mine.watched {
-			continue
-		}
-		if len(row.Holds) == 0 {
-			if said {
-				candidates = append(candidates, candidate{row: row, watched: mine.at})
-			}
-			continue
-		}
-		lasting, watched, at := false, true, mine.at
-		for _, hold := range row.Holds {
-			if !Lasts(hold, row, now, prefs.DeviceMaxKeepDays) {
-				continue
-			}
-			lasting = true
-			if hold.WatchedAt.IsZero() {
-				watched = false
-				break
-			}
-			at = later(at, hold.WatchedAt)
-		}
-		switch {
-		case !lasting && said:
-			candidates = append(candidates, candidate{row: row, watched: mine.at})
-		case !lasting:
-			candidates = append(candidates, candidate{row: row, held: true, lapsed: true})
-		case watched:
-			candidates = append(candidates, candidate{row: row, watched: at, held: true})
+		if at, ok := own[episodeOf(row)]; ok {
+			candidates = append(candidates, candidate{row: row, watched: at})
 		}
 	}
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].watched.Before(candidates[j].watched) })
 	return candidates, nil
-}
-
-// Lasts says whether a device's hold keeps its download at now: the device
-// has not let go of it, and its keep rule, capped by the owner's maxDays (0
-// for no cap), has not run out. A watched hold counts from the mark or the
-// device's last activity, whichever is later, and lasts the settle time at
-// least. An unwatched one counts from the device's last activity or the
-// download's last change, finishing included, and lasts while the download
-// is getting bytes. Nothing else keeps a hold, the device being online
-// included, so nothing a device holds stays forever.
-func Lasts(hold acquire.Hold, row acquire.Download, now time.Time, maxDays int) bool {
-	if !hold.ReleasedAt.IsZero() {
-		return false
-	}
-	keep := func(days int) time.Duration {
-		if maxDays > 0 {
-			days = min(days, maxDays)
-		}
-		return time.Duration(days) * day
-	}
-	if !hold.WatchedAt.IsZero() {
-		return now.Sub(later(hold.WatchedAt, hold.ActiveAt)) < max(keep(hold.KeepWatchedDays), settle)
-	}
-	if row.State == acquire.StateActive && row.WaitingSince.IsZero() {
-		return true
-	}
-	return now.Sub(later(hold.ActiveAt, row.UpdatedAt)) < keep(hold.KeepUnwatchedDays)
-}
-
-func later(a, b time.Time) time.Time {
-	if b.After(a) {
-		return b
-	}
-	return a
 }
 
 func (s *Service) free(ctx context.Context, row acquire.Download, now time.Time) (bool, error) {

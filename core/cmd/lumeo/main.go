@@ -28,7 +28,6 @@ import (
 	"github.com/eeegoloauq/lumeo/core/internal/preferences"
 	"github.com/eeegoloauq/lumeo/core/internal/progress"
 	"github.com/eeegoloauq/lumeo/core/internal/ratings"
-	"github.com/eeegoloauq/lumeo/core/internal/remote"
 	"github.com/eeegoloauq/lumeo/core/internal/searches"
 	"github.com/eeegoloauq/lumeo/core/internal/selfsigned"
 	"github.com/eeegoloauq/lumeo/core/internal/store"
@@ -154,23 +153,7 @@ func serve(cfg config.Config, stdin io.Reader, log *slog.Logger) error {
 		<-refreshing
 	}()
 
-	// A core linked to a server forwards to it what it owns, and takes it as
-	// the one metadata provider: the titles here are the server's.
-	link, linked, err := remote.Load(cfg.DataDir)
-	if err != nil {
-		return err
-	}
-	var server *remote.Server
-	metadata := installed.Metadata
-	if linked {
-		server = remote.New(link, log)
-		metadata = catalog.Fixed(server.Provider())
-		log.Info("forwarding to a server", "url", link.URL)
-	}
-	if cfg.Mode == remote.ModeMedia {
-		log.Info("media server: the personal data of paired devices stays on them")
-	}
-	cat := catalog.NewService(metadata, db, log)
+	cat := catalog.NewService(installed.Metadata, db, log)
 	defer cat.Close()
 	subs := subtitles.NewService(installed.Subtitles, cfg.SubtitleLanguages, log)
 
@@ -195,11 +178,6 @@ func serve(cfg config.Config, stdin io.Reader, log *slog.Logger) error {
 		NextCountdown:       2.5,
 		NextNotice:          0,
 		SeekStep:            5,
-		// The owner's ceiling on what devices of a media server keep, and a
-		// device's own rules there: nothing a device holds stays forever.
-		DeviceMaxKeepDays:       30,
-		ServerKeepWatchedDays:   acquire.DefaultKeepWatchedDays,
-		ServerKeepUnwatchedDays: acquire.DefaultKeepUnwatchedDays,
 	})
 	// Read before the torrent client starts, so a download resumed at boot is
 	// held to the limits from its first block.
@@ -315,21 +293,8 @@ func serve(cfg config.Config, stdin io.Reader, log *slog.Logger) error {
 		Devices:     db,
 		Artwork:     db,
 		CacheDir:    cfg.CacheDir,
-		DataDir:     cfg.DataDir,
-		Remote:      server,
-		Mode:        cfg.Mode,
 	}, log)
 	defer handler.Close()
-	marking := make(chan struct{})
-	go func() {
-		defer close(marking)
-		handler.KeepHolds(ctx)
-	}()
-	// It reads the progress, so it ends before the store closes.
-	defer func() {
-		stop()
-		<-marking
-	}()
 	srv := &http.Server{
 		Handler:           handler.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,

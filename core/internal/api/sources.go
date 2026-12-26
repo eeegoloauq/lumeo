@@ -77,18 +77,10 @@ func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
 	if itemID != "" {
 		all = append(all, s.onDisk(r.Context(), itemID, q.Season, q.Episode, all)...)
 	}
-	// A device of a media server ranks the copies itself, by its own
-	// languages and choice: none of this core's viewer's go into its list.
-	var subs, audio []string
-	ceiling := 0
-	chosenFor := ""
-	if s.viewerHere(r) {
-		subs, audio, ceiling = s.viewerRanking(r.Context(), screen)
-		chosenFor = itemID
-	}
+	subs, audio, ceiling := s.viewerRanking(r.Context(), screen)
 	fits := s.fitting(r.Context())
 	rankSources(all, subs, audio, ceiling, fits)
-	listed := s.preferKnown(r.Context(), chosenFor, q.Kind == catalog.KindSeries, all, fits, s.onDiskState(r.Context()))
+	listed := s.preferKnown(r.Context(), itemID, q.Kind == catalog.KindSeries, all, fits, s.onDiskState(r.Context()))
 	// providers is how many source addons were asked: with none, an empty list
 	// means "add one", not "no copies".
 	writeJSON(w, http.StatusOK, map[string]any{"sources": listed, "failed": failed, "providers": len(providers)})

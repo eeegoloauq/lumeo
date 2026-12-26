@@ -73,46 +73,34 @@ class ConnectionTest : public QObject {
     QSslConfiguration::setDefaultConfiguration(trusted);
   }
 
-  // A paired device as a server answers it, in [mode], with [proof] of the
-  // code when the device sent one.
-  static QHttpServerResponse pairedAnswer(const QString &mode, const QString &proof = {}) {
-    QJsonObject answer{{"token", "ABCDEFGHIJKLMNOPQRSTUVW234"}, {"device", QJsonObject{{"id", "laptop"}}}, {"mode", mode}};
+  // A paired device as a server answers it, with [proof] of the code when
+  // the device sent one.
+  static QHttpServerResponse pairedAnswer(const QString &proof = {}) {
+    QJsonObject answer{{"token", "ABCDEFGHIJKLMNOPQRSTUVW234"}, {"device", QJsonObject{{"id", "laptop"}}}};
     if (!proof.isEmpty())
       answer["proof"] = proof;
     return QHttpServerResponse(answer, QHttpServerResponse::StatusCode::Created);
   }
 
   // The proofs of pairingCode over the test's certificate, as the core
-  // works them out (core/internal/remote/proof.go): the same numbers on
+  // works them out (core/internal/api/proof.go): the same numbers on
   // both sides, or no device pairs with a core's own certificate.
   static constexpr const char *pairingCode = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   static constexpr const char *deviceProof = "5a8a166afdc7fd54a903320fb4362c6015731eecbad674e1ce72b148433fbce1";
   static constexpr const char *serverProof = "3ab5f6be8cff376ec7cfe5eb563db0dfbfd558f5ccfb135c3be9e6798996adf5";
 
   // A core with its own certificate, the test's: it pairs a device that
-  // proves the code over it, answering in [mode] with its own proof, and
-  // keeps what it was sent in [received].
-  QString ownCertificateCore(QHttpServer &server, QJsonObject &received, const QString &mode = "full") {
-    server.route("/api/v1/pair", QHttpServerRequest::Method::Post, [&received, mode](const QHttpServerRequest &request) {
+  // proves the code over it, answering with its own proof, and keeps what it
+  // was sent in [received].
+  QString ownCertificateCore(QHttpServer &server, QJsonObject &received) {
+    server.route("/api/v1/pair", QHttpServerRequest::Method::Post, [&received](const QHttpServerRequest &request) {
       received = QJsonDocument::fromJson(request.body()).object();
       if (received.value("proof").toString() != deviceProof)
         return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
-      return pairedAnswer(mode, serverProof);
+      return pairedAnswer(serverProof);
     });
     server.route("/healthz", [] { return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized); });
     return serveTLS(server);
-  }
-
-  // This machine's core, faked, keeping a link it is handed.
-  static void keepsLinks(FakeCore &local, int status = 200) {
-    local.on("PUT", "/api/v1/link", [status](const QJsonValue &body) {
-      return std::pair{status, QJsonValue(QJsonObject{{"url", body["url"]}, {"running", ""},
-                                                      {"saved", QJsonArray{body["url"]}}})};
-    });
-  }
-
-  static QJsonObject linkBody(const QString &request) {
-    return QJsonDocument::fromJson(request.section(' ', 2, -1).toUtf8()).object();
   }
 
 private slots:
@@ -246,7 +234,7 @@ private slots:
         response.setHeaders(headers);
         return response;
       }
-      return pairedAnswer("full");
+      return pairedAnswer();
     });
     server.route("/stolen", [&] { stolen = true; return QHttpServerResponse("unexpected"); });
     CoreConnection untrusted(temporary.filePath("untrusted/core.json"));
@@ -330,184 +318,6 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(!connection.busy(), answered);
     QCOMPARE(connection.error(), qtTrId("connectionWrongAddress"));
     QCOMPARE(asked, 0);
-  }
-
-  // A media server with its own certificate is handed to this machine's core
-  // with the certificate, which that core pins.
-  void aMediaServersOwnCertificateGoesWithItsCredential() {
-    QHttpServer server;
-    QJsonObject received;
-    const QString address = ownCertificateCore(server, received, "media");
-    QVERIFY(!address.isEmpty());
-    FakeCore local;
-    QVERIFY(local.listen());
-    keepsLinks(local);
-    Core core(local.address(), {});
-    CoreConnection connection(temporary.filePath("own-media/core.json"), nullptr, &core);
-    connection.pair(address, pairingCode, "Laptop");
-    QTRY_VERIFY_WITH_TIMEOUT(!connection.busy(), answered);
-    QVERIFY2(connection.error().isEmpty(), qPrintable(connection.error()));
-    const QJsonObject handed = linkBody(local.requests().last());
-    QCOMPARE(QSslCertificate(handed.value("certificate").toString().toLatin1()), certificate);
-  }
-
-  // A media server keeps none of the viewer's data, so the client does not
-  // talk to it: the credential goes to this machine's core, and core.json
-  // keeps its address alone. A server saved before is kept, not used.
-  void pairingWithAMediaServerHandsTheCredentialToThisMachinesCore() {
-    QHttpServer server;
-    const QString address = serveTLS(server);
-    QVERIFY(!address.isEmpty());
-    server.route("/api/v1/pair", QHttpServerRequest::Method::Post,
-                 [](const QHttpServerRequest &) { return pairedAnswer("media"); });
-    trust();
-    FakeCore local;
-    QVERIFY(local.listen());
-    Core core(local.address(), {});
-    const QString path = temporary.filePath("media/core.json");
-    write(path, saved());
-
-    keepsLinks(local, 409);
-    CoreConnection refused(path, nullptr, &core);
-    refused.pair(address, "one-time-code", "Laptop");
-    QTRY_VERIFY_WITH_TIMEOUT(!refused.busy(), answered);
-    QVERIFY(!refused.error().isEmpty());
-    QCOMPARE(refused.selected(), QString("https://lumeo.example.com"));
-    QCOMPARE(CoreConnection::read(path), saved());
-
-    keepsLinks(local);
-    CoreConnection connection(path, nullptr, &core);
-    QSignalSpy paired(&connection, &CoreConnection::paired);
-    connection.pair(address, "one-time-code", "Laptop");
-    QTRY_VERIFY_WITH_TIMEOUT(!connection.busy(), answered);
-    QVERIFY2(connection.error().isEmpty(), qPrintable(connection.error()));
-    QCOMPARE(paired.count(), 1);
-    QCOMPARE(linkBody(local.requests().last()), (QJsonObject{{"url", address}, {"token", "ABCDEFGHIJKLMNOPQRSTUVW234"}}));
-    QCOMPARE(connection.selected(), address);
-    QVERIFY(connection.restartNeeded());
-    QCOMPARE(CoreConnection::read(path),
-             (QJsonObject{{"servers", QJsonArray{ConnectionTest::server()}}, {"media", QJsonArray{address}}}));
-    QCOMPARE(connection.servers().size(), 2);
-  }
-
-  // A full server used directly that turns into a media server hands over
-  // the credential in use, and is no longer used directly. Its answers saying
-  // full change nothing.
-  void aServerThatBecomesAMediaServerIsReachedThroughThisMachinesCore() {
-    const QString path = temporary.filePath("follow/core.json");
-    write(path, saved());
-    FakeCore server;
-    QVERIFY(server.listen());
-    server.answer("GET", "/api/v1/catalogs", 200, QJsonObject{});
-    FakeCore local;
-    QVERIFY(local.listen());
-    keepsLinks(local);
-    Core app(server.address(), {});
-    Core core(local.address(), {});
-    CoreConnection connection(path, &app, &core);
-    QObject context;
-    int answers = 0;
-    server.mode = "full";
-    app.get("/api/v1/catalogs", {}, &context, [&](const Core::Reply &) { ++answers; });
-    QTRY_COMPARE(answers, 1);
-    server.mode = "media";
-    app.get("/api/v1/catalogs", {}, &context, [&](const Core::Reply &) { ++answers; });
-    QTRY_COMPARE(local.requests().size(), 1);
-    QTRY_VERIFY(!connection.busy());
-    QCOMPARE(connection.selected(), QString("https://lumeo.example.com"));
-    QCOMPARE(linkBody(local.requests().first()),
-             (QJsonObject{{"url", "https://lumeo.example.com"}, {"token", "ABCDEFGHIJKLMNOPQRSTUVW234"}}));
-    QCOMPARE(CoreConnection::read(path),
-             (QJsonObject{{"servers", QJsonArray{}}, {"media", QJsonArray{"https://lumeo.example.com"}}}));
-    QVERIFY(connection.restartNeeded());
-  }
-
-  // This machine's core says which media server it forwards to now and which
-  // from its next start; a restart is due while they differ.
-  void theLinkOfThisMachinesCoreAsksForARestartUntilItIsInUse() {
-    FakeCore local;
-    QVERIFY(local.listen());
-    Core core(local.address(), {});
-    const QString media = "https://media.example.com";
-    local.answer("GET", "/api/v1/link", 200, QJsonObject{{"url", media}, {"running", media}, {"saved", QJsonArray{media}}});
-    local.answer("DELETE", "/api/v1/link", 200, QJsonObject{{"url", ""}, {"running", media}, {"saved", QJsonArray{}}});
-    CoreConnection connection(temporary.filePath("link/core.json"), nullptr, &core);
-    connection.readLink();
-    QTRY_COMPARE(connection.selected(), media);
-    QCOMPARE(connection.servers(), (QVariantList{QVariantMap{{"address", media}, {"media", true}}}));
-    QVERIFY(!connection.restartNeeded());
-    connection.forget(media, true);
-    QTRY_VERIFY(connection.selected().isEmpty());
-    QVERIFY(!connection.busy());
-    const QUrl forgotten(local.requests().last().section(' ', 1, 1));
-    QCOMPARE(QUrlQuery(forgotten).queryItemValue("url", QUrl::FullyDecoded), media);
-    QVERIFY(connection.servers().isEmpty());
-    QVERIFY(connection.restartNeeded());
-  }
-
-  // Every media server this machine's core keeps is chosen through it,
-  // beside the full servers saved here, and none of them needs a new code.
-  void savedServersOfBothKindsAreChosenWithoutPairingAgain() {
-    FakeCore local;
-    QVERIFY(local.listen());
-    Core core(local.address(), {});
-    const QString first = "https://first.example.com", second = "https://second.example.com";
-    const QString full = "https://lumeo.example.com";
-    local.answer("GET", "/api/v1/link", 200, QJsonObject{{"url", first}, {"running", first}, {"saved", QJsonArray{first, second}}});
-    local.on("PATCH", "/api/v1/link", [&](const QJsonValue &body) {
-      return std::pair{200, QJsonValue(QJsonObject{{"url", body["url"]}, {"running", first}, {"saved", QJsonArray{first, second}}})};
-    });
-    const QString path = temporary.filePath("both/core.json");
-    write(path, QJsonObject{{"servers", QJsonArray{server()}}});
-    CoreConnection connection(path, nullptr, &core);
-    connection.readLink();
-    QTRY_COMPARE(connection.selected(), first);
-    QCOMPARE(connection.servers().size(), 3);
-    QVERIFY(!connection.restartNeeded());
-
-    connection.use(second, true);
-    QTRY_COMPARE(connection.selected(), second);
-    QCOMPARE(linkBody(local.requests().last()), (QJsonObject{{"url", second}}));
-    QVERIFY(connection.restartNeeded());
-    const int asked = local.requests().size();
-    connection.use(full);
-    QCOMPARE(connection.selected(), full);
-    QCOMPARE(CoreConnection::read(path).value("use").toString(), full);
-    QCOMPARE(local.requests().size(), asked);
-    connection.use(first, true);
-    QTRY_COMPARE(connection.selected(), first);
-    QVERIFY(!CoreConnection::read(path).contains("use"));
-    QVERIFY(!connection.restartNeeded());
-    connection.use("");
-    QTRY_VERIFY(connection.selected().isEmpty());
-    QCOMPARE(linkBody(local.requests().last()), (QJsonObject{{"url", ""}}));
-    QVERIFY(connection.restartNeeded());
-  }
-
-  // While the app uses a full server this machine's core is not running, so
-  // the media servers it keeps are listed from core.json, and choosing one
-  // is asked of that core once it is.
-  void aMediaServerIsChosenWhileTheAppUsesAFullServer() {
-    FakeCore local;
-    QVERIFY(local.listen());
-    Core core(local.address(), {});
-    const QString media = "https://media.example.com";
-    local.on("PATCH", "/api/v1/link", [&](const QJsonValue &body) {
-      return std::pair{200, QJsonValue(QJsonObject{{"url", body["url"]}, {"running", ""}, {"saved", QJsonArray{media}}})};
-    });
-    const QString path = temporary.filePath("from-full/core.json");
-    QJsonObject both = saved();
-    both["media"] = QJsonArray{media};
-    write(path, both);
-    CoreConnection connection(path, nullptr, &core);
-    connection.readLink();
-    QCOMPARE(connection.servers().size(), 2);
-    QVERIFY(local.requests().isEmpty());
-    connection.use(media, true);
-    QTRY_COMPARE(connection.selected(), media);
-    QCOMPARE(linkBody(local.requests().last()), (QJsonObject{{"url", media}}));
-    QVERIFY(CoreConnection::inUse(CoreConnection::read(path)).isEmpty());
-    QVERIFY(connection.restartNeeded());
   }
 };
 

@@ -58,10 +58,6 @@
     internal/personal  the viewer's own data as one file, titles named by
                        IMDb id, for moving it to another core
     internal/token     the API token in the data directory
-    internal/remote    a core's link to the server it forwards to: the
-                       credential, the HTTP client and stream proxy, the
-                       server as a metadata provider, and the server's ids
-                       seen in its answers
     internal/release   release-name parser (the structure addons do not give us)
     internal/library   the keep policy: frees watched downloads when Keep or
                        the disk limit says so, and a half copy of an episode
@@ -307,111 +303,6 @@ Artwork is the one route without it: an image fetches by address
 alone. The address is the credential instead, its key an HMAC of the
 picture's source address under the token, so it cannot be worked out from a
 poster URL and reaches only a client that listed the title.
-
-## A core linked to a server
-
-A core with a link chosen in `<data>/server.json` (written by `lumeo-core link`)
-forwards to that server what the server owns, and the client talks to it as to any other
-core. The server streams; this core passes the bytes on.
-
-- The server is a media server (`LUMEO_MODE=media`): it keeps none of its
-  devices' personal data and answers a device asking for it with 403. Its
-  owner's token never leaves its machine, so the owner keeps a full core
-  there. Every answer carries the mode (`Lumeo-Mode`); `link` refuses a full
-  server before pairing, and a linked core refuses any answer from a server
-  that is no longer media, forwarding nothing until it is again. Carrying on
-  would leave the viewer's data split between the two.
-- The client links its own core. It pairs with the server itself and reads
-  the mode from the answer; a media server's credential goes to the local
-  core (`PUT /api/v1/link`, owner token only), which checks it with the
-  server and keeps it in `server.json` beside the media servers linked
-  before, choosing it. The client keeps their addresses alone, to list them
-  while it uses a full server and the local core is not running, and talks
-  only to the local core. A full server it already uses directly whose
-  answers start saying `media` is handed over the same way, with the
-  credential in use. The link is read at start: routes pick local or
-  forwarded when they are registered and the catalogue takes its provider
-  when it is built, so linking while running would make each of them
-  switchable for a change made once per device. The app restarts with its
-  core instead, as for any change of core; `GET /api/v1/link` says the
-  server chosen and the one in use, and they differ until then. A media
-  server is never linked itself.
-- What a media server answers a device reads nothing of its owner's data:
-  no choice in `/sources` or `/folders`, no languages in the ranking or a
-  subtitle lookup, and a download a device starts records no pick there.
-
-- Its catalogue takes the server as its one metadata provider
-  (`remote.Provider`): rows, pages, searches and details come from the
-  server's own providers, and this core mints its own ids for them by IMDb id.
-  It is a relay (`catalog.Relay`): rows keep the server's provider ids, as
-  the server answers them, and a page names the server's provider it is of.
-  The server's artwork goes through this core's own artwork cache, so an
-  image is fetched from the server once, not again after a restart. Only
-  addresses of the server's artwork route (`remote.Server.Artwork`: a key and
-  at most an `?or=` fallback key, which the server resolves) are fetched over
-  the link, with its address and pinned certificate and no credential;
-  everything else an addon names stays on public addresses.
-- Item ids are translated at the boundary: a forwarded request carries the
-  server's id, found by IMDb id with `/find`; an answer comes back with ours,
-  through `/items/{id}` and our catalogue. Both directions are remembered in
-  memory, so most lookups do not reach the network.
-- Addons go to the server as they are. Downloads, streams, the subtitles of a
-  download and storage go to the server, ids rewritten. Exceptions are a
-  download this core already has, a file opened on this machine or one begun
-  before the link: their routes stay here. Streams go through
-  `httputil.ReverseProxy` with every chunk flushed at once, so nothing is
-  buffered beyond its copy buffer. Range and validators pass unchanged.
-- Progress, scores, My list, searches, preferences and the copy chosen stay
-  here, and the server never sees them. `/sources` is the server's copies
-  plus the ones on this machine, ranked here by `rankSources` and
-  `preferKnown` with this core's languages and choice. The server adds what
-  only it knows to each copy: whether it is on its disk (`local`) and whether
-  it fits there (`fits`). Folders are the server's and this machine's, the
-  current one by the choice kept here.
-- The server's keep policy frees what its devices are done with, and keeps
-  the subtitles its viewers want, but both are recorded on the devices. A
-  device holds the server's downloads it started or played (`acquire.Hold`,
-  the `holds` table), and the server makes the hold then, since it knows the
-  device by its credential: a viewer's progress alone holds nothing, so a
-  hold a device let go of is not taken back by it. Each device writes only
-  its own (`PUT /downloads/{id}/hold`): whether its viewer watched the
-  episode, the subtitle languages to keep, and its keep rules, so one device
-  not having watched an episode never takes back another's mark.
-  `KeepHolds` compares them with what is here after every change of
-  progress, preferences or choice and every ten minutes.
-- A hold lasts by its device's rules, capped by the owner's
-  `deviceMaxKeepDays` (`library.Lasts`): a watched one from the mark, an
-  unwatched one from the device's last start or play, or the download
-  finishing, and while bytes arrive. The server applies the clocks whether
-  or not the device is online, so nothing a device holds stays forever. A
-  device deleting a download, or a title from storage, releases its own hold
-  (`Manager.Release`); the download leaves that device's lists and is freed
-  at once if no other hold lasts (`library.Released`), unless a stream of it
-  is open. A download no device held is the owner's, not a device's to
-  delete. A released hold (deleted, or a revoked device) stays on record,
-  so a download whose holds have all ended is freed rather than taken for
-  one nobody held, which only the owner's viewer decides.
-  `library.finished` frees a held download once no hold lasts, watched or
-  not, unless the server's own viewer has an entry: one they are part way
-  through stays, one they watched goes by their Keep. Over the disk limit,
-  one every lasting holder watched goes as any watched download does.
-  The owner's `deviceDiskLimit` caps what one device holds: every file its
-  hold lasts on counts in full (`deviceRoomFor`), so a device cannot spend
-  the server's disk by joining files others started. The Keeper keeps every lasting holder's languages, or the
-  owner's for a download nobody held. The manager keeps holds apart from
-  rows, so a row written back later never takes a newer hold with it.
-- Preferences split by owner. The viewer's are this core's. The keep rules
-  are this device's, sent with its holds. The download folder, transfer
-  limits, keep policy, disk limit and the caps on devices are the server
-  owner's: a media server tells a device none of its folders (`/about`,
-  `/storage`), and this core's `/about` says `linked`, so Settings shows the
-  device's keep rules in their place. This core's own folder, limits and
-  keep policy are not shown either, since nothing new is downloaded here.
-- A server that does not answer leaves what is here working. `/sources` lists
-  the copies on this machine and names the server as the provider that
-  failed, and the download list is this core's. A refused credential
-  becomes a 502, never a 401, which the client would take for a wrong token
-  of its own.
 
 ## Streaming
 

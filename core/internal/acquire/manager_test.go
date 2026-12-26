@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -28,21 +27,7 @@ func newMemStore() *memStore { return &memStore{rows: map[string]Download{}} }
 func (m *memStore) SaveDownload(_ context.Context, d Download) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// Holds are saved on their own, as the database keeps them.
-	d.Holds = m.rows[d.ID].Holds
 	m.rows[d.ID] = d
-	return nil
-}
-
-func (m *memStore) SaveHolds(_ context.Context, id string, holds []Hold) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	d, ok := m.rows[id]
-	if !ok {
-		return errors.New("no such download")
-	}
-	d.Holds = holds
-	m.rows[id] = d
 	return nil
 }
 
@@ -1089,157 +1074,5 @@ func TestBadPiecesAreLogged(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "pieces=2") {
 		t.Fatalf("logged the wrong count:\n%s", log.String())
-	}
-}
-
-// Each device's hold is its own: setting one leaves the others, a watched
-// mark keeps the time it was first made, and a restart, which writes the row
-// back, keeps them all. A device's first word makes its hold with the
-// default rules. Revoking a device releases its holds and keeps them on
-// record; starting or playing the download again takes it back.
-func TestHoldsArePerDevice(t *testing.T) {
-	ctx := context.Background()
-	m, st, _ := testManager(t, &fakeBackend{scheme: "torrent"})
-	start := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
-	clock := start
-	m.now = func() time.Time { return clock }
-	d, err := m.Start(ctx, torrentRequest())
-	if err != nil {
-		t.Fatal(err)
-	}
-	watched, unwatched, two := true, false, 2
-	if _, err := m.Hold(ctx, d.ID, "laptop", HoldChange{Watched: &watched, SubtitleLanguages: []string{"ru"}, KeepWatchedDays: &two}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := m.Hold(ctx, d.ID, "tv", HoldChange{Watched: &unwatched, SubtitleLanguages: []string{"en"}}); err != nil {
-		t.Fatal(err)
-	}
-	clock = clock.Add(time.Hour)
-	if _, err := m.Hold(ctx, d.ID, "laptop", HoldChange{Watched: &watched, SubtitleLanguages: []string{"ru", "en"}}); err != nil {
-		t.Fatal(err)
-	}
-	m.fail(ctx, m.row(d.ID), errors.New("tracker gone"))
-
-	again := NewManager(t.TempDir(), []Backend{&fakeBackend{scheme: "torrent"}}, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	again.now = func() time.Time { return clock }
-	if err := again.Resume(ctx); err != nil {
-		t.Fatal(err)
-	}
-	got, err := again.Get(ctx, d.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []Hold{
-		{Device: "tv", SubtitleLanguages: []string{"en"}, KeepWatchedDays: 1, KeepUnwatchedDays: 7, ActiveAt: start},
-		{Device: "laptop", WatchedAt: start, SubtitleLanguages: []string{"ru", "en"}, KeepWatchedDays: 2, KeepUnwatchedDays: 7, ActiveAt: start},
-	}
-	if !reflect.DeepEqual(got.Holds, want) {
-		t.Fatalf("holds = %+v, want %+v", got.Holds, want)
-	}
-
-	if err := again.ReleaseDevice(ctx, "laptop"); err != nil {
-		t.Fatal(err)
-	}
-	laptop := func() Hold {
-		t.Helper()
-		got, _ := again.Get(ctx, d.ID)
-		for _, h := range got.Holds {
-			if h.Device == "laptop" {
-				return h
-			}
-		}
-		t.Fatalf("the laptop's hold is gone: %+v", got.Holds)
-		return Hold{}
-	}
-	if h := laptop(); !h.ReleasedAt.Equal(clock) {
-		t.Fatalf("after revoking the laptop: %+v; want it released and on record", h)
-	}
-	// Saying what it watched does not take a download back; playing it does.
-	if _, err := again.Hold(ctx, d.ID, "laptop", HoldChange{Watched: &unwatched}); err != nil {
-		t.Fatal(err)
-	}
-	if h := laptop(); h.ReleasedAt.IsZero() {
-		t.Fatalf("a word on the hold took it back: %+v", h)
-	}
-	clock = clock.Add(time.Hour)
-	if _, err := again.Hold(ctx, d.ID, "laptop", HoldChange{Active: true}); err != nil {
-		t.Fatal(err)
-	}
-	if h := laptop(); !h.ReleasedAt.IsZero() || !h.ActiveAt.Equal(clock) {
-		t.Fatalf("after playing again: %+v; want it held, active now", h)
-	}
-	if _, err := again.Hold(ctx, "missing", "tv", HoldChange{}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("hold on a missing download: %v", err)
-	}
-}
-
-// A player reconnects on every seek; the activity it makes is written once a
-// minute at most.
-func TestPlayingKeepsAHoldActiveWithoutAWritePerSeek(t *testing.T) {
-	ctx := context.Background()
-	m, _, _ := testManager(t, &fakeBackend{scheme: "torrent"})
-	clock := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
-	m.now = func() time.Time { return clock }
-	d, err := m.Start(ctx, torrentRequest())
-	if err != nil {
-		t.Fatal(err)
-	}
-	counting := &countingHolds{Store: m.store}
-	m.store = counting
-	for range 3 {
-		if _, err := m.Hold(ctx, d.ID, "tv", HoldChange{Active: true}); err != nil {
-			t.Fatal(err)
-		}
-		clock = clock.Add(10 * time.Second)
-	}
-	clock = clock.Add(time.Minute)
-	hold, err := m.Hold(ctx, d.ID, "tv", HoldChange{Active: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if counting.saves != 2 || !hold.ActiveAt.Equal(clock) {
-		t.Fatalf("%d writes, active at %v; want 2, %v", counting.saves, hold.ActiveAt, clock)
-	}
-}
-
-type countingHolds struct {
-	Store
-	saves int
-}
-
-func (c *countingHolds) SaveHolds(ctx context.Context, id string, holds []Hold) error {
-	c.saves++
-	return c.Store.SaveHolds(ctx, id, holds)
-}
-
-// A device lets go only of downloads devices hold: one nobody holds is the
-// owner's. Letting go of one only another device holds records the release,
-// so the device no longer lists it; the other's hold is untouched.
-func TestADeviceLetsGoOnlyOfItsOwnHold(t *testing.T) {
-	ctx := context.Background()
-	m, _, _ := testManager(t, &fakeBackend{scheme: "torrent"})
-	d, err := m.Start(ctx, torrentRequest())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Release(ctx, d.ID, "laptop"); !errors.Is(err, ErrNotHeld) {
-		t.Fatalf("letting go of the owner's download: %v", err)
-	}
-	if _, err := m.Hold(ctx, d.ID, "tv", HoldChange{Active: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Release(ctx, d.ID, "laptop"); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Release(ctx, "missing", "laptop"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("letting go of a missing download: %v", err)
-	}
-	got, _ := m.Get(ctx, d.ID)
-	released := map[string]bool{}
-	for _, h := range got.Holds {
-		released[h.Device] = !h.ReleasedAt.IsZero()
-	}
-	if want := map[string]bool{"tv": false, "laptop": true}; !reflect.DeepEqual(released, want) {
-		t.Fatalf("released = %v, want %v", released, want)
 	}
 }

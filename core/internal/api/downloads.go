@@ -7,12 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"slices"
-	"time"
 
 	"github.com/eeegoloauq/lumeo/core/internal/acquire"
 	"github.com/eeegoloauq/lumeo/core/internal/catalog"
-	"github.com/eeegoloauq/lumeo/core/internal/library"
 	"github.com/eeegoloauq/lumeo/core/internal/local"
 	"github.com/eeegoloauq/lumeo/core/internal/sources"
 )
@@ -27,11 +24,6 @@ type startDownloadRequest struct {
 	// Prefetch is a download nobody asked for yet: the next episode, started
 	// only when it fits inside the free disk and the disk limit.
 	Prefetch bool `json:"prefetch"`
-	// SubtitleLanguages and the keep rules are a device of a media server's
-	// for its hold on the file, its viewer's preferences being kept on the
-	// device.
-	SubtitleLanguages []string `json:"subtitleLanguages,omitempty"`
-	keepRules
 }
 
 func (s *Server) handleStartDownload(w http.ResponseWriter, r *http.Request) {
@@ -44,14 +36,6 @@ func (s *Server) handleStartDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Source.Locator.Scheme == "" {
 		writeError(w, http.StatusBadRequest, "source.locator is required")
-		return
-	}
-	if !validLanguages(req.SubtitleLanguages) {
-		writeError(w, http.StatusBadRequest, errLanguages)
-		return
-	}
-	if !req.valid() {
-		writeError(w, http.StatusBadRequest, errKeepRules)
 		return
 	}
 	s.startDownload(w, r, req)
@@ -94,9 +78,6 @@ func (s *Server) startDownload(w http.ResponseWriter, r *http.Request, req start
 	if !req.Prefetch && !s.roomFor(r.Context(), w, req.Source) {
 		return
 	}
-	if !s.deviceRoomFor(r, w, req.Source) {
-		return
-	}
 	folder := s.downloadFolder(r.Context(), req.ItemID, req.Season)
 	start := func() (acquire.Download, error) {
 		return s.downloads.Start(r.Context(), acquire.Request{
@@ -122,25 +103,12 @@ func (s *Server) startDownload(w http.ResponseWriter, r *http.Request, req start
 	if s.library != nil && !req.Prefetch {
 		s.library.Picked(d.ID)
 	}
-	if s.viewerHere(r) {
-		s.rememberPick(r.Context(), req)
-	} else {
-		// A device starting a copy is about to watch it, so not watched; the
-		// pick is remembered on the device.
-		unwatched := false
-		hold, ok := s.touchHold(r, d.ID, acquire.HoldChange{
-			Watched: &unwatched, SubtitleLanguages: req.SubtitleLanguages,
-			KeepWatchedDays: req.KeepWatchedDays, KeepUnwatchedDays: req.KeepUnwatchedDays,
-		})
-		if ok {
-			d.Holds = append(slices.DeleteFunc(d.Holds, func(h acquire.Hold) bool { return h.Device == hold.Device }), hold)
-		}
-	}
+	s.rememberPick(r.Context(), req)
 	// A new download can take the library over its ceiling.
 	if s.library != nil {
 		s.library.Kick()
 	}
-	writeJSON(w, http.StatusCreated, s.asSeenBy(r, d))
+	writeJSON(w, http.StatusCreated, d)
 }
 
 // rememberPick makes the pack of a started copy the one Play continues from.
@@ -186,50 +154,6 @@ func (s *Server) roomFor(ctx context.Context, w http.ResponseWriter, src sources
 	return false
 }
 
-// deviceRoomFor refuses a download that would take a device of this media
-// server over the owner's limit on what each device holds. Every file a
-// device's hold lasts on counts in full against it, though the server stores
-// it once: sharing a file is not sharing its cost. A download the device
-// already holds asks for no more, and a copy of unknown size is let in, as
-// roomFor lets it. The refusal is roomFor's, free being what the limit leaves.
-func (s *Server) deviceRoomFor(r *http.Request, w http.ResponseWriter, src sources.MediaSource) bool {
-	if s.viewerHere(r) || s.prefs == nil || src.Locator.Scheme == "file" {
-		return true
-	}
-	prefs, err := s.prefs.Get(r.Context())
-	if err != nil {
-		// Not knowing the limit is no reason to refuse a film.
-		s.log.Warn("reading the device limit failed", "err", err)
-		return true
-	}
-	if prefs.DeviceDiskLimit == 0 {
-		return true
-	}
-	device, now := deviceOf(r), time.Now()
-	var used int64
-	for _, row := range s.downloads.List(r.Context()) {
-		i := slices.IndexFunc(row.Holds, func(h acquire.Hold) bool { return h.Device == device })
-		if i < 0 || !library.Lasts(row.Holds[i], row, now, prefs.DeviceMaxKeepDays) {
-			continue
-		}
-		if row.Locator.Same(src.Locator) {
-			return true
-		}
-		used += max(row.Size, 0)
-	}
-	if src.Size <= 0 || used+src.Size <= prefs.DeviceDiskLimit {
-		return true
-	}
-	free := max(prefs.DeviceDiskLimit-used, 0)
-	writeJSON(w, http.StatusInsufficientStorage, map[string]any{
-		"error": fmt.Sprintf("over this device's limit on the server: the copy needs %d bytes, %d are left", src.Size, free),
-		"size":  src.Size,
-		"free":  free,
-		"limit": prefs.DeviceDiskLimit,
-	})
-	return false
-}
-
 func (s *Server) handleLocal(w http.ResponseWriter, r *http.Request) {
 	if s.local == nil {
 		writeError(w, http.StatusServiceUnavailable, "local files are not configured")
@@ -263,13 +187,10 @@ func (s *Server) handleDownloads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows := s.downloads.List(r.Context())
-	out := make([]heldDownload, 0, len(rows))
-	for _, d := range rows {
-		if !s.releasedBy(r, d) {
-			out = append(out, s.asSeenBy(r, d))
-		}
+	if rows == nil {
+		rows = []acquire.Download{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"downloads": out})
+	writeJSON(w, http.StatusOK, map[string]any{"downloads": rows})
 }
 
 func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
@@ -285,7 +206,7 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, s.asSeenBy(r, d))
+	writeJSON(w, http.StatusOK, d)
 }
 
 // handlePatchDownload pauses or resumes a download: {"paused": true} or
@@ -316,30 +237,15 @@ func (s *Server) handlePatchDownload(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("pausing download failed", "download", r.PathValue("id"), "paused", paused, "err", err)
 		writeError(w, http.StatusInternalServerError, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, s.asSeenBy(r, d))
+		writeJSON(w, http.StatusOK, d)
 	}
 }
 
 // handleRemoveDownload stops a download. ?data=true also throws away what it
 // already fetched; without it the bytes stay, which is what "stop" usually
-// means to someone who is out of bandwidth, not out of disk. A device of a
-// media server only lets go of its hold: the file goes, data and all, once
-// no other device's hold lasts, and never under another device's stream.
+// means to someone who is out of bandwidth, not out of disk.
 func (s *Server) handleRemoveDownload(w http.ResponseWriter, r *http.Request) {
 	if !s.haveDownloads(w) {
-		return
-	}
-	if !s.viewerHere(r) {
-		switch err := s.releaseDownload(r.Context(), r.PathValue("id"), deviceOf(r)); {
-		case errors.Is(err, acquire.ErrNotFound):
-			writeError(w, http.StatusNotFound, "unknown download")
-		case errors.Is(err, acquire.ErrNotHeld):
-			writeError(w, http.StatusForbidden, errOwnersDownload)
-		case err != nil:
-			writeError(w, http.StatusInternalServerError, err.Error())
-		default:
-			w.WriteHeader(http.StatusNoContent)
-		}
 		return
 	}
 	deleteData := r.URL.Query().Get("data") == "true"

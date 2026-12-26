@@ -673,11 +673,6 @@ func TestFindUnknownTitle(t *testing.T) {
 	}
 }
 
-// fakeRelay stands for providers elsewhere, as a linked core's server does.
-type fakeRelay struct{ *fakeProvider }
-
-func (fakeRelay) Relays(string) bool { return true }
-
 // A provider that cannot be asked at start still leaves the rows it last
 // answered, which lead to the pages kept for them.
 func TestRowsStandInWhileTheProviderFails(t *testing.T) {
@@ -691,30 +686,5 @@ func TestRowsStandInWhileTheProviderFails(t *testing.T) {
 	p.mu.Unlock()
 	if rows := testService(t, p, st).Rows(context.Background()); len(rows) != 1 || rows[0].ID != "top" {
 		t.Fatalf("rows after a restart without the provider = %+v; want the last ones", rows)
-	}
-}
-
-// A relay's kept rows answer at once, and the next answer has what it was
-// asked for behind them.
-func TestARelaysKeptRowsAnswerAtOnce(t *testing.T) {
-	st := newMemStore(time.Unix(1_700_000_000, 0))
-	p := &fakeProvider{id: "server", rows: []Row{{ProviderID: "cinemeta", ID: "top", Kind: KindMovie}}}
-	svc := NewService(Fixed(fakeRelay{p}), st, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	t.Cleanup(svc.Close)
-	if rows := svc.Rows(context.Background()); len(rows) != 1 {
-		t.Fatalf("first rows = %+v; want them waited for", rows)
-	}
-	gate := make(chan struct{})
-	p.mu.Lock()
-	p.rows = append(p.rows, Row{ProviderID: "cinemeta", ID: "year", Kind: KindMovie})
-	p.rowsGate = gate
-	p.mu.Unlock()
-	if rows := svc.Rows(context.Background()); len(rows) != 1 {
-		t.Fatalf("rows while the relay is out = %+v; want the kept ones", rows)
-	}
-	close(gate)
-	svc.rows.Wait()
-	if rows := svc.Rows(context.Background()); len(rows) != 2 {
-		t.Fatalf("rows after the relay answered = %+v", rows)
 	}
 }

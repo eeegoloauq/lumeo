@@ -229,13 +229,7 @@ func (s *Server) fetchArtwork(ctx context.Context, key, raw string) (int, error)
 	return http.StatusOK, nil
 }
 
-// getArtwork asks for raw: the linked server's images over the link, kept
-// here like any other so a restart does not fetch them again, and everything
-// else from public addresses only.
 func (s *Server) getArtwork(ctx context.Context, raw string) (*http.Response, error) {
-	if s.remote != nil && s.remote.Artwork(raw) {
-		return s.remote.FetchArtwork(ctx, raw)
-	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return nil, err

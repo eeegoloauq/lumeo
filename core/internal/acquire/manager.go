@@ -32,9 +32,6 @@ var (
 	// ErrNothingToFetch means a pause or resume was asked of a download that
 	// has nothing left to fetch: a finished one, or a file on this machine.
 	ErrNothingToFetch = errors.New("acquire: download has nothing to fetch")
-	// ErrNotHeld means a device asked to let go of a download no device
-	// holds: the media server's owner's own.
-	ErrNotHeld = errors.New("acquire: no device holds this download")
 )
 
 // filePollInterval is how often we look for the metadata to have arrived.
@@ -71,9 +68,6 @@ type Manager struct {
 	rows  map[string]Download
 	tasks map[string]Task
 	flows map[string]*flow // by transfer
-	// holds are kept apart from rows: a row copied out and written back
-	// later (restart, fail) must not take a hold set in between with it.
-	held map[string][]Hold
 
 	// offline is kept by WatchNetwork.
 	offline atomic.Bool
@@ -89,7 +83,6 @@ func NewManager(dir string, backends []Backend, store Store, log *slog.Logger) *
 		rows:     make(map[string]Download),
 		tasks:    make(map[string]Task),
 		flows:    make(map[string]*flow),
-		held:     make(map[string][]Hold),
 	}
 	for _, b := range backends {
 		m.backends[b.Scheme()] = b
@@ -125,10 +118,6 @@ func (m *Manager) Resume(ctx context.Context) error {
 	}
 	for _, row := range rows {
 		m.mu.Lock()
-		if len(row.Holds) > 0 {
-			m.held[row.ID] = row.Holds
-		}
-		row.Holds = nil
 		m.rows[row.ID] = row
 		m.mu.Unlock()
 		if row.State != StateActive && row.State != StateFailed {
@@ -348,128 +337,6 @@ func (m *Manager) SetPaused(ctx context.Context, id string, paused bool) (Downlo
 	return current, nil
 }
 
-// activeGrain is how close two activities of a device on a download are
-// kept as one: a player reconnects on every seek, and the clock they restart
-// counts in days.
-const activeGrain = time.Minute
-
-// Hold applies what a device says or does about a download to its hold, and
-// returns the hold. A device's first word makes it, with the default keep
-// rules until it sends its own. A watched mark keeps the time it was first
-// made.
-func (m *Manager) Hold(ctx context.Context, id, device string, change HoldChange) (Hold, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.rows[id]; !ok {
-		return Hold{}, ErrNotFound
-	}
-	now := m.now()
-	hold := Hold{
-		Device: device, SubtitleLanguages: []string{}, ActiveAt: now,
-		KeepWatchedDays: DefaultKeepWatchedDays, KeepUnwatchedDays: DefaultKeepUnwatchedDays,
-	}
-	holds := make([]Hold, 0, len(m.held[id])+1)
-	known := false
-	for _, h := range m.held[id] {
-		if h.Device == device {
-			hold, known = h, true
-			continue
-		}
-		holds = append(holds, h)
-	}
-	before := hold
-	switch {
-	case change.Watched == nil:
-	case !*change.Watched:
-		hold.WatchedAt = time.Time{}
-	case hold.WatchedAt.IsZero():
-		hold.WatchedAt = now
-	}
-	if change.SubtitleLanguages != nil {
-		hold.SubtitleLanguages = slices.Clone(change.SubtitleLanguages)
-	}
-	if change.KeepWatchedDays != nil {
-		hold.KeepWatchedDays = *change.KeepWatchedDays
-	}
-	if change.KeepUnwatchedDays != nil {
-		hold.KeepUnwatchedDays = *change.KeepUnwatchedDays
-	}
-	if change.Active {
-		hold.ReleasedAt = time.Time{}
-		if now.Sub(hold.ActiveAt) >= activeGrain {
-			hold.ActiveAt = now
-		}
-	}
-	if known && sameHold(before, hold) {
-		return hold, nil
-	}
-	holds = append(holds, hold)
-	if err := m.store.SaveHolds(ctx, id, holds); err != nil {
-		return Hold{}, err
-	}
-	m.held[id] = holds
-	return hold, nil
-}
-
-func sameHold(a, b Hold) bool {
-	return a.WatchedAt.Equal(b.WatchedAt) && slices.Equal(a.SubtitleLanguages, b.SubtitleLanguages) &&
-		a.KeepWatchedDays == b.KeepWatchedDays && a.KeepUnwatchedDays == b.KeepUnwatchedDays &&
-		a.ActiveAt.Equal(b.ActiveAt) && a.ReleasedAt.Equal(b.ReleasedAt)
-}
-
-// Release lets a device go of a download: it deleted it. The release is
-// kept on record. A download no device holds is the owner's, not a device's
-// to let go of (ErrNotHeld); one only others hold gets a released hold for
-// this device, so it no longer lists it.
-func (m *Manager) Release(ctx context.Context, id, device string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.rows[id]; !ok {
-		return ErrNotFound
-	}
-	holds := slices.Clone(m.held[id])
-	if len(holds) == 0 {
-		return ErrNotHeld
-	}
-	now := m.now()
-	switch i := slices.IndexFunc(holds, func(h Hold) bool { return h.Device == device }); {
-	case i < 0:
-		holds = append(holds, Hold{
-			Device: device, SubtitleLanguages: []string{}, ReleasedAt: now,
-			KeepWatchedDays: DefaultKeepWatchedDays, KeepUnwatchedDays: DefaultKeepUnwatchedDays,
-		})
-	case !holds[i].ReleasedAt.IsZero():
-		return nil
-	default:
-		holds[i].ReleasedAt = now
-	}
-	if err := m.store.SaveHolds(ctx, id, holds); err != nil {
-		return err
-	}
-	m.held[id] = holds
-	return nil
-}
-
-// ReleaseDevice lets go of every download a device holds: it was revoked.
-func (m *Manager) ReleaseDevice(ctx context.Context, device string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	now := m.now()
-	for id, holds := range m.held {
-		i := slices.IndexFunc(holds, func(h Hold) bool { return h.Device == device && h.ReleasedAt.IsZero() })
-		if i < 0 {
-			continue
-		}
-		kept := slices.Clone(holds)
-		kept[i].ReleasedAt = now
-		if err := m.store.SaveHolds(ctx, id, kept); err != nil {
-			return err
-		}
-		m.held[id] = kept
-	}
-	return nil
-}
-
 // StopSharing releases a finished torrent's task while leaving its file on disk.
 func (m *Manager) StopSharing(ctx context.Context, id string) error {
 	m.startMu.Lock()
@@ -647,7 +514,6 @@ func (m *Manager) Remove(ctx context.Context, id string, deleteData bool) error 
 	task := m.tasks[id]
 	delete(m.rows, id)
 	delete(m.tasks, id)
-	delete(m.held, id)
 	m.leaveFlow(id, transfer(row))
 	rest := make([]Download, 0, len(m.rows))
 	running := make(map[string]bool, len(m.tasks))
@@ -860,7 +726,6 @@ func (m *Manager) snapshot(ctx context.Context, row Download) Download {
 	row.Seeding = false
 	m.mu.Lock()
 	task := m.tasks[row.ID]
-	row.Holds = slices.Clone(m.held[row.ID])
 	m.mu.Unlock()
 	if task == nil {
 		updated := settled(row)

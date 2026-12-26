@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eeegoloauq/lumeo/core/internal/remote"
 	"github.com/eeegoloauq/lumeo/core/internal/store"
 )
 
@@ -147,14 +146,14 @@ func TestPairingWithAProofOverTheCoresCertificate(t *testing.T) {
 	h := s.Handler()
 
 	code := pairingCode(t, h)
-	other := remote.DeviceProof(code, []byte("a certificate in between"))
+	other := DeviceProof(code, []byte("a certificate in between"))
 	if w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+other+`","name":"Laptop"}`); w.Code != 401 {
 		t.Fatalf("a proof over another certificate: %d %s", w.Code, w.Body)
 	}
 	if w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"code":"`+code+`","proof":"x","name":"Laptop"}`); w.Code != 400 {
 		t.Fatalf("code and proof: %d", w.Code)
 	}
-	w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+remote.DeviceProof(code, certificate)+`","name":"Laptop"}`)
+	w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+DeviceProof(code, certificate)+`","name":"Laptop"}`)
 	var paired struct {
 		Token string `json:"token"`
 		Proof string `json:"proof"`
@@ -162,10 +161,10 @@ func TestPairingWithAProofOverTheCoresCertificate(t *testing.T) {
 	if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &paired) != nil || paired.Token == "" {
 		t.Fatalf("pair with a proof: %d %s", w.Code, w.Body)
 	}
-	if paired.Proof != remote.ServerProof(code, certificate) {
+	if paired.Proof != ServerProof(code, certificate) {
 		t.Fatal("the core did not prove it holds the code")
 	}
-	if w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+remote.DeviceProof(code, certificate)+`","name":"Again"}`); w.Code != 401 {
+	if w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+DeviceProof(code, certificate)+`","name":"Again"}`); w.Code != 401 {
 		t.Fatalf("a used code paired again: %d", w.Code)
 	}
 }
@@ -174,7 +173,7 @@ func TestPairingWithAProofOverTheCoresCertificate(t *testing.T) {
 func TestAProofNeedsTheCoresOwnCertificate(t *testing.T) {
 	h := deviceServer(t).Handler()
 	code := pairingCode(t, h)
-	if w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+remote.DeviceProof(code, nil)+`","name":"Laptop"}`); w.Code != 400 {
+	if w := deviceRequest(h, "POST", "/api/v1/pair", "", `{"proof":"`+DeviceProof(code, nil)+`","name":"Laptop"}`); w.Code != 400 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }

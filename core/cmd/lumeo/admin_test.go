@@ -4,26 +4,16 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/eeegoloauq/lumeo/core/internal/api"
 	"github.com/eeegoloauq/lumeo/core/internal/config"
-	"github.com/eeegoloauq/lumeo/core/internal/remote"
 	"github.com/eeegoloauq/lumeo/core/internal/selfsigned"
 )
-
-// A media server is refused before anything is asked of the other server.
-func TestAMediaServerDoesNotLink(t *testing.T) {
-	cfg := config.Config{DataDir: t.TempDir(), Mode: remote.ModeMedia}
-	err := administer(cfg, []string{"link", "https://127.0.0.1:1", "code"}, io.Discard)
-	if !errors.Is(err, remote.ErrIsMediaServer) {
-		t.Fatalf("linking a media server: %v", err)
-	}
-}
 
 func TestAdministratorPairsThroughTheRunningCore(t *testing.T) {
 	cfg := testConfig(t, t.TempDir(), true)
@@ -137,7 +127,7 @@ func TestACoreWithItsOwnCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 	response, err := client.Post("https://"+cfg.Addr+"/api/v1/pair", "application/json",
-		strings.NewReader(`{"proof":"`+remote.DeviceProof(code, shown)+`","name":"Laptop"}`))
+		strings.NewReader(`{"proof":"`+api.DeviceProof(code, shown)+`","name":"Laptop"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +139,7 @@ func TestACoreWithItsOwnCertificate(t *testing.T) {
 	if response.StatusCode != 201 || json.NewDecoder(response.Body).Decode(&paired) != nil {
 		t.Fatalf("pair: %d", response.StatusCode)
 	}
-	if paired.Proof != remote.ServerProof(code, shown) {
+	if paired.Proof != api.ServerProof(code, shown) {
 		t.Fatal("the core did not prove the code over the certificate it showed")
 	}
 }

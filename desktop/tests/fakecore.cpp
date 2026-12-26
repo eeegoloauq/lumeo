@@ -30,18 +30,14 @@ QJsonValue parse(const QByteArray &body) {
   return document.isArray() ? QJsonValue(document.array()) : QJsonValue(document.object());
 }
 
-void write(QHttpServerResponder &responder, int status, const QJsonValue &body,
-           const QByteArray &mode = {}) {
+void write(QHttpServerResponder &responder, int status, const QJsonValue &body) {
   const auto code = QHttpServerResponder::StatusCode(status);
-  QHttpHeaders headers;
-  if (!mode.isEmpty())
-    headers.append("Lumeo-Mode", mode);
   if (body.isUndefined() || body.isNull())
-    responder.write(headers, code);
+    responder.write(code);
   else if (body.isArray())
-    responder.write(QJsonDocument(body.toArray()), headers, code);
+    responder.write(QJsonDocument(body.toArray()), code);
   else
-    responder.write(QJsonDocument(body.toObject()), headers, code);
+    responder.write(QJsonDocument(body.toObject()), code);
 }
 
 // A file as the core streams one: whole, or the range asked for, so that
@@ -188,7 +184,7 @@ void FakeCore::respond(const QString &key, const QJsonValue &body, const QUrlQue
     return;
   }
   const auto [status, answer] = (*handler)(body, query);
-  write(responder, status, answer, mode);
+  write(responder, status, answer);
 }
 
 QJsonValue FakeCore::fixture(const QString &name) {

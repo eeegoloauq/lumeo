@@ -12,6 +12,8 @@ import (
 
 	"github.com/eeegoloauq/lumeo/core/internal/acquire"
 	"github.com/eeegoloauq/lumeo/core/internal/catalog"
+	"github.com/eeegoloauq/lumeo/core/internal/preferences"
+	"github.com/eeegoloauq/lumeo/core/internal/progress"
 	"github.com/eeegoloauq/lumeo/core/internal/release"
 	"github.com/eeegoloauq/lumeo/core/internal/subtitles"
 )
@@ -47,9 +49,7 @@ func (s *Server) handleSubtitles(w http.ResponseWriter, r *http.Request) {
 	}
 	q.Season, _ = strconv.Atoi(params.Get("season"))
 	q.Episode, _ = strconv.Atoi(params.Get("episode"))
-	// A device of a media server sends its viewer's languages; without them
-	// it gets the core's default, never this core's viewer's.
-	if params.Get("lang") == "" && s.prefs != nil && s.viewerHere(r) {
+	if params.Get("lang") == "" && s.prefs != nil {
 		prefs, err := s.prefs.Get(r.Context())
 		if err != nil {
 			s.log.Warn("reading subtitle language preferences failed", "err", err)
@@ -251,4 +251,29 @@ func subtitleContentType(format string) string {
 	default:
 		return "application/x-subrip; charset=utf-8"
 	}
+}
+
+// SubtitleLanguages is what a viewer wants kept with the downloads of a
+// title, best first: the language of the subtitles they picked for it, then
+// their preferences'.
+func SubtitleLanguages(ctx context.Context, watch *progress.Service, prefs *preferences.Service, itemID string) []string {
+	var langs []string
+	add := func(lang string) {
+		if lang != "" && !slices.Contains(langs, lang) {
+			langs = append(langs, lang)
+		}
+	}
+	if watch != nil {
+		if c, err := watch.Choice(ctx, itemID); err == nil && c.Subtitle != nil {
+			add(subtitles.Language(c.Subtitle.Language))
+		}
+	}
+	if prefs != nil {
+		if p, err := prefs.Get(ctx); err == nil {
+			for _, lang := range p.SubtitleLanguages {
+				add(lang)
+			}
+		}
+	}
+	return langs
 }

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
 	"net/http"
@@ -9,7 +8,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eeegoloauq/lumeo/core/internal/remote"
 	"github.com/eeegoloauq/lumeo/core/internal/store"
 )
 
@@ -60,7 +58,7 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 	defer s.pairMu.Unlock()
 	valid := s.devices != nil && s.pairCode != "" && time.Now().Before(s.pairUntil)
 	if body.Proof != "" {
-		valid = valid && remote.ProofHolds(remote.DeviceProof(s.pairCode, s.certificate), body.Proof)
+		valid = valid && proofHolds(DeviceProof(s.pairCode, s.certificate), body.Proof)
 	} else {
 		valid = valid && subtle.ConstantTimeCompare([]byte(body.Code), []byte(s.pairCode)) == 1
 	}
@@ -75,11 +73,9 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "cannot save device")
 		return
 	}
-	// The mode, so a core about to forward here, or a client, knows where the
-	// viewer's data will live (mode.go).
-	answer := map[string]any{"device": device, "token": credential, "mode": cmp.Or(s.mode, "full")}
+	answer := map[string]any{"device": device, "token": credential}
 	if body.Proof != "" {
-		answer["proof"] = remote.ServerProof(s.pairCode, s.certificate)
+		answer["proof"] = ServerProof(s.pairCode, s.certificate)
 	}
 	s.pairCode = ""
 	writeJSON(w, http.StatusCreated, answer)
@@ -117,14 +113,6 @@ func (s *Server) handleRevokeDevice(w http.ResponseWriter, r *http.Request) {
 	if s.devices == nil {
 		writeError(w, http.StatusServiceUnavailable, "devices unavailable")
 		return
-	}
-	// Its holds go first: a hold left behind would keep its files forever.
-	if s.downloads != nil {
-		if err := s.downloads.ReleaseDevice(r.Context(), r.PathValue("id")); err != nil {
-			s.log.Error("release a revoked device's holds", "err", err)
-			writeError(w, http.StatusInternalServerError, "cannot release the device's downloads")
-			return
-		}
 	}
 	found, err := s.devices.RevokeDevice(r.Context(), r.PathValue("id"))
 	if err != nil {

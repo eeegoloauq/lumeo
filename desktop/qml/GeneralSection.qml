@@ -103,10 +103,9 @@ SettingsBlock {
             SettingRow {
                 id: server
                 required property var modelData
-                readonly property bool selected: modelData.address === CoreConnection.selected && modelData.media === CoreConnection.selectedMedia
+                readonly property bool selected: modelData.address === CoreConnection.selected
                 label: modelData.address
-                hint: [selected ? qsTrId("connectionSelected") : "",
-                       modelData.media ? qsTrId("connectionMediaHint") : ""].filter(line => line !== "").join("\n")
+                hint: selected ? qsTrId("connectionSelected") : ""
                 Row {
                     spacing: 8
                     RowButton {
@@ -114,13 +113,13 @@ SettingsBlock {
                         visible: !server.selected
                         text: qsTrId("connectionUse")
                         enabled: !CoreConnection.busy
-                        onClicked: CoreConnection.use(server.modelData.address, server.modelData.media)
+                        onClicked: CoreConnection.use(server.modelData.address)
                     }
                     RowButton {
                         objectName: "forgetCore"
                         text: qsTrId("connectionForget")
                         enabled: !CoreConnection.busy
-                        onClicked: CoreConnection.forget(server.modelData.address, server.modelData.media)
+                        onClicked: CoreConnection.forget(server.modelData.address)
                     }
                 }
             }
