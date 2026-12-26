@@ -20,8 +20,6 @@ on:
       - design/**
       - packaging/install-qt.sh
       - packaging/fetch-libmpv.sh
-      - packaging/build-sdl.sh
-      - packaging/fetch-sdl.sh
       - .github/workflows/ci.yml
   workflow_dispatch:
   workflow_call:
@@ -45,8 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # What building against Qt and running on a screen need from the
       # machine: libmpv is the system's (decisions/shipping.md), Weston is
-      # the screen, ffmpeg makes the player tests' clips, udev's headers let
-      # SDL find a gamepad plugged in later.
+      # the screen, ffmpeg makes the player tests' clips.
       - name: build dependencies
         timeout-minutes: 10
         uses: eeegoloauq/.github/actions/apt-install@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
@@ -54,7 +51,7 @@ jobs:
           packages: >-
             cmake ninja-build pkg-config ccache mold
             libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0
-            libmpv-dev libudev-dev weston ffmpeg dbus-daemon
+            libmpv-dev weston ffmpeg dbus-daemon
       # Not when release.yml calls this (it restores no cache, and says
       # why): a called workflow carries the caller's name.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -70,18 +67,10 @@ jobs:
           path: ~/.cache/ccache
           key: ccache-${{ github.sha }}
           restore-keys: ccache-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        if: github.workflow == 'ci'
-        with:
-          path: ~/.cache/lumeo/sdl-*
-          key: sdl-${{ hashFiles('packaging/build-sdl.sh') }}
       - name: qt
         run: |
           [ -d ~/.cache/lumeo/qt/6.12.0 ] || packaging/install-qt.sh
           echo "CMAKE_PREFIX_PATH=$HOME/.cache/lumeo/qt/6.12.0/gcc_64" >> "$GITHUB_ENV"
-      # Ubuntu 24.04 has no SDL3.
-      - name: sdl
-        run: echo "SDL3_ROOT=$(packaging/build-sdl.sh)" >> "$GITHUB_ENV"
       - run: cmake --preset dev
         working-directory: desktop
       - run: cmake --build --preset dev
@@ -109,7 +98,7 @@ jobs:
           packages: >-
             cmake ninja-build pkg-config ccache mold
             libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0
-            libmpv-dev libudev-dev
+            libmpv-dev
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
         with:
@@ -122,17 +111,10 @@ jobs:
           path: ~/.cache/ccache
           key: ccache-sanitize-${{ github.sha }}
           restore-keys: ccache-sanitize-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        if: github.workflow == 'ci'
-        with:
-          path: ~/.cache/lumeo/sdl-*
-          key: sdl-${{ hashFiles('packaging/build-sdl.sh') }}
       - name: qt
         run: |
           [ -d ~/.cache/lumeo/qt/6.12.0 ] || packaging/install-qt.sh
           echo "CMAKE_PREFIX_PATH=$HOME/.cache/lumeo/qt/6.12.0/gcc_64" >> "$GITHUB_ENV"
-      - name: sdl
-        run: echo "SDL3_ROOT=$(packaging/build-sdl.sh)" >> "$GITHUB_ENV"
       - run: cmake --preset sanitize
         working-directory: desktop
       - run: cmake --build --preset sanitize
@@ -164,12 +146,8 @@ jobs:
         run: |
           packaging/fetch-libmpv.sh dist/mpv
           cygpath -w "$PWD/dist/mpv" >> "$GITHUB_PATH"
-      - name: sdl
-        run: |
-          packaging/fetch-sdl.sh dist/sdl
-          cygpath -w "$PWD/dist/sdl/bin" >> "$GITHUB_PATH"
       - run: packaging/fetch-winrt.sh
-      - run: cmake -S desktop -B desktop/build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DMPV_DIR="$PWD/dist/mpv" -DSDL3_DIR="$PWD/dist/sdl/lib/cmake/SDL3"
+      - run: cmake -S desktop -B desktop/build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DMPV_DIR="$PWD/dist/mpv"
       - run: cmake --build desktop/build/ci
       - run: |
           set -o pipefail

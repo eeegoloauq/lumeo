@@ -83,7 +83,7 @@ even before its card is offered (and over the credits it takes the card at
 once); with no next episode — a film or the last one — it is mpv's next
 chapter as before. End seeks to the end, which runs the usual end offer; mpv
 binds nothing to it. The player's own actions — Esc, `q`, `c`, `f`, F11,
-Alt+0/1/2, T and the gamepad — are always there. What is left to Advanced
+Alt+0/1/2 and T — are always there. What is left to Advanced
 player keys is the rest of mpv's single keys: picture tweaks on `1`–`8`,
 subtitle delay, position and scale, aspect, panscan, numpad zoom and scale,
 loops, deinterlace, editions, track cycling, shuffle keys, playlists, the

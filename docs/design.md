@@ -72,8 +72,6 @@ app. This revises "No browser playback" in decisions/foundations.md.
   No playback and no downloads: Play says the app does that. First a size
   check of a build of the shell, compressed as Pages serves it: about 10 MB
   is fine, much more and this is reconsidered.
-- Typing in search from a gamepad, which drives every other page: the
-  system's on-screen keyboard where there is one, or one of our own.
 
 ## Desktop integration
 

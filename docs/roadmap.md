@@ -10,7 +10,6 @@
 - Community translations
 - A web demo to try without installing
 - External player, subtitle outline and cache settings
-- Typing in search with a gamepad
 - Faster first open of a title
 - Vertical episode list for series
 - Pause when headphones disconnect

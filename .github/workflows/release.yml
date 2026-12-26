@@ -40,15 +40,14 @@ jobs:
           go-version-file: core/go.mod
           cache: false
       # What building against Qt needs from the machine; libmpv is linked,
-      # not carried (decisions/shipping.md), rsvg renders the icons, and
-      # SDL3, built in by build-dist.sh, finds a gamepad through udev.
+      # not carried (decisions/shipping.md), rsvg renders the icons.
       - name: build dependencies
         timeout-minutes: 10
         uses: eeegoloauq/.github/actions/apt-install@5f3b2b0a692f0af36c85af7210407a866b68e0ee # main
         with:
           packages: >-
             cmake ninja-build pkg-config
-            libgl-dev libegl-dev libxkbcommon-dev libmpv-dev libudev-dev librsvg2-bin
+            libgl-dev libegl-dev libxkbcommon-dev libmpv-dev librsvg2-bin
       - name: qt
         run: echo "CMAKE_PREFIX_PATH=$(packaging/install-qt.sh)" >> "$GITHUB_ENV"
       - name: build

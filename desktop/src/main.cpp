@@ -1,7 +1,6 @@
 #include "artwork.h"
 #include "background.h"
 #include "fonts.h"
-#include "gamepad.h"
 #include "glyphs.h"
 #include "instance.h"
 #include "language.h"
@@ -63,9 +62,6 @@ int main(int argc, char *argv[]) {
   // anything plays.
   MpvFacts::instance();
   MpvFacts::updateYtdl();
-  // Made now, not when the player first asks for it: the pad drives every
-  // page.
-  Gamepad::instance();
 
   QQmlApplicationEngine engine;
   // The chosen language from the first frame, and every text again when
