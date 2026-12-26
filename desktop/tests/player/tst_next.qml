@@ -135,28 +135,27 @@ Item {
         }
 
         // The named ending offers the next episode, counting down to the end;
-        // PgUp takes the offer at once.
+        // clicking the card takes the offer at once.
         function test_theNextEpisodeIsOfferedOverTheCredits() {
             playing("e1", { state: "active" })
             verify(!findChild(player, "nextCard").visible)
             seek(15)
             tryVerify(() => findChild(player, "nextCard").visible, 5000)
             verify(player.playback.next.secondsLeft >= 0, "it counts down")
-            keyClick(Qt.Key_PageUp)
+            mouseClick(findChild(player, "nextCard"))
             tryCompare(next, "count", 1, 10000)
             compare(next.signalArguments[0][0], "e2")
         }
 
-        // Before the card is offered, PgUp starts the next episode all the
-        // same, rather than only seeking to the next chapter.
-        function test_pageUpStartsTheNextEpisodeBeforeTheCardAppears() {
+        // PgUp follows mpv's standard next-chapter binding even when a next
+        // episode is known (never jumping straight to the next episode).
+        function test_pageUpGoesToTheNextChapterInsteadOfNextEpisode() {
             playing("e1", { state: "active" })
             seek(5)
             verify(!findChild(player, "nextCard").visible, "no card yet")
             keyClick(Qt.Key_PageUp)
-            tryCompare(next, "count", 1, 10000)
-            compare(next.signalArguments[0][0], "e2")
-            verify(bodies("PUT /api/v1/progress/" + item).some(b => b.watched === true))
+            tryVerify(() => player.mpv.position >= 14.5, 5000, "PgUp jumps to the next chapter")
+            compare(next.count, 0)
         }
 
         // End goes to the end of the file, where the usual end offer takes

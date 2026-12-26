@@ -177,8 +177,10 @@ func (s *Service) Get(ctx context.Context) (Preferences, error) {
 	if err != nil {
 		return Preferences{}, err
 	}
-	if derive := s.diskLimit.Load(); derive != nil {
-		effective.DiskLimit = (*derive)(ctx)
+	if _, set := stored["diskLimit"]; !set {
+		if derive := s.diskLimit.Load(); derive != nil {
+			effective.DiskLimit = (*derive)(ctx)
+		}
 	}
 	overlay(stored, "subtitleLanguages", &effective.SubtitleLanguages)
 	overlay(stored, "audioLanguages", &effective.AudioLanguages)

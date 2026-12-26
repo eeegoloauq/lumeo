@@ -88,7 +88,7 @@ private slots:
     };
     const QStringList off =
         lines(MpvFacts::shortcuts(bindings + MpvFacts::ownBindingList(5, false, false)));
-    QVERIFY(off.contains("PgUp = Next episode"));
+    QVERIFY(!off.contains("PgUp = Next episode"));
     QVERIFY(off.contains("Home = Seek to the start"));
     QVERIFY(off.contains("End = Go to the end"));
     QVERIFY(off.contains("Space, Click = Pause or play"));

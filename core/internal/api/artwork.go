@@ -276,6 +276,8 @@ func (s *Server) artworkSize() (int64, error) {
 // evictArtwork removes the least recently used files over the limit, except
 // keep: the image just fetched, which its callers open after this returns.
 func (s *Server) evictArtwork(keep string) error {
+	s.artworkEvictMu.Lock()
+	defer s.artworkEvictMu.Unlock()
 	entries, err := os.ReadDir(s.artworkDir())
 	if err != nil {
 		return err

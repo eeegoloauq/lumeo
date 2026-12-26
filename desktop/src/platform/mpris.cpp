@@ -19,7 +19,8 @@
 #include <QPainter>
 #include <QSaveFile>
 #include <QUrl>
-#include <QtConcurrent>
+#include <QPointer>
+#include <QThreadPool>
 #include <algorithm>
 #include <cmath>
 
@@ -262,20 +263,27 @@ void Mpris::artworkFetched() {
     return;
   const QString expectedSource = m_artworkSource;
   const QString dirPath = m_artworkDir.path();
-  QtConcurrent::run([bytes, dirPath] { return saveSquareArtwork(bytes, dirPath); })
-      .then(this, [this, expectedSource](const QString &path) {
-        if (path.isEmpty())
-          return;
-        if (expectedSource != m_artworkSource || !active()) {
-          QFile::remove(path);
-          return;
-        }
-        if (!m_artworkPath.isEmpty() && m_artworkPath != path)
-          QFile::remove(m_artworkPath);
-        m_artworkPath = path;
-        m_artworkFile = QUrl::fromLocalFile(path).toString();
-        schedule();
-      });
+  QPointer<Mpris> self(this);
+  QThreadPool::globalInstance()->start([self, bytes, dirPath, expectedSource] {
+    const QString path = saveSquareArtwork(bytes, dirPath);
+    if (path.isEmpty())
+      return;
+    if (!self) {
+      QFile::remove(path);
+      return;
+    }
+    QMetaObject::invokeMethod(self, [self, expectedSource, path] {
+      if (!self || expectedSource != self->m_artworkSource || !self->active()) {
+        QFile::remove(path);
+        return;
+      }
+      if (!self->m_artworkPath.isEmpty() && self->m_artworkPath != path)
+        QFile::remove(self->m_artworkPath);
+      self->m_artworkPath = path;
+      self->m_artworkFile = QUrl::fromLocalFile(path).toString();
+      self->schedule();
+    }, Qt::QueuedConnection);
+  });
 }
 
 void Mpris::refresh() {

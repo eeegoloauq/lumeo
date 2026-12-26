@@ -16,7 +16,7 @@ endif()
 
 # 6.8 is the oldest LTS a distribution's Qt might be, for a build against
 # it; development, CI and the packages run 6.12 (packaging/install-qt.sh).
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Network Svg Concurrent ShaderTools
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Network Svg ShaderTools
   LinguistTools Widgets)
 if(LINUX)
   find_package(Qt6 6.8 REQUIRED COMPONENTS DBus)
@@ -250,7 +250,7 @@ qt_add_qml_module(lumeo
 target_include_directories(lumeo PUBLIC src src/api src/player src/platform)
 
 target_link_libraries(lumeo PUBLIC
-  Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Svg Qt6::Concurrent Qt6::Widgets ${mpv}
+  Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Svg Qt6::Widgets ${mpv}
 )
 if(LINUX)
   target_link_libraries(lumeo PUBLIC Qt6::DBus)

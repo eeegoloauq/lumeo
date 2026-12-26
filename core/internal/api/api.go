@@ -64,6 +64,7 @@ type Server struct {
 	cacheDir    string
 	// artworkFetches joins the requests for an image not cached yet.
 	artworkFetches *flight.Group[int]
+	artworkEvictMu sync.Mutex
 
 	// hashes remembers the video hash of a download. Computing it reads the
 	// last 64 KiB of a file that is arriving front to back, so it is worth
@@ -185,7 +186,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/items/{id}", s.handleItem)
 	mux.HandleFunc("GET /api/v1/items/{id}/after", s.handleEpisodeAfter)
 	mux.HandleFunc("GET /api/v1/items/{id}/folders", s.handleFolders)
-	mux.HandleFunc("POST /api/v1/items/{id}/folders", s.handleLinkFolder)
+	mux.HandleFunc("POST /api/v1/items/{id}/folders", s.adminOnly(s.handleLinkFolder))
 	mux.HandleFunc("GET /api/v1/sources", s.handleSources)
 	mux.HandleFunc("GET /api/v1/subtitles", s.handleSubtitles)
 	mux.HandleFunc("GET /api/v1/subtitles/{token}", s.handleSubtitleFile)
@@ -198,7 +199,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/about", s.handleAbout)
 	mux.HandleFunc("GET /api/v1/update", s.handleUpdate)
 	mux.HandleFunc("GET /api/v1/storage", s.handleStorage)
-	mux.HandleFunc("DELETE /api/v1/cache", s.handleClearCache)
+	mux.HandleFunc("DELETE /api/v1/cache", s.adminOnly(s.handleClearCache))
 	mux.HandleFunc("DELETE /api/v1/storage", s.handleClearStorage)
 	mux.HandleFunc("PUT /api/v1/progress/{id}", s.handlePutProgress)
 	mux.HandleFunc("GET /api/v1/progress/{id}", s.handleProgress)
@@ -222,11 +223,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/choices/{id}", s.handleChoice)
 	mux.HandleFunc("PATCH /api/v1/choices/{id}", s.handlePatchChoice)
 	mux.HandleFunc("GET /api/v1/addons", s.handleAddons)
-	mux.HandleFunc("POST /api/v1/addons", s.handleAddAddon)
-	mux.HandleFunc("PATCH /api/v1/addons/{id}", s.handlePatchAddon)
-	mux.HandleFunc("DELETE /api/v1/addons/{id}", s.handleRemoveAddon)
+	mux.HandleFunc("POST /api/v1/addons", s.adminOnly(s.handleAddAddon))
+	mux.HandleFunc("PATCH /api/v1/addons/{id}", s.adminOnly(s.handlePatchAddon))
+	mux.HandleFunc("DELETE /api/v1/addons/{id}", s.adminOnly(s.handleRemoveAddon))
 	mux.HandleFunc("POST /api/v1/downloads", s.handleStartDownload)
-	mux.HandleFunc("POST /api/v1/local", s.handleLocal)
+	mux.HandleFunc("POST /api/v1/local", s.adminOnly(s.handleLocal))
 	mux.HandleFunc("GET /api/v1/downloads", s.handleDownloads)
 	mux.HandleFunc("GET /api/v1/downloads/{id}", s.handleDownload)
 	mux.HandleFunc("PATCH /api/v1/downloads/{id}", s.handlePatchDownload)

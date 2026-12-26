@@ -33,13 +33,8 @@ public:
   // over: exit at once.
   bool start();
   bool background() const { return m_background; }
-  bool ownsCore() const { return m_core; }
   bool installed() const { return m_server; }
   Q_INVOKABLE void restart();
-  // Starts the core beside the binary when this instance has not yet: the
-  // app is using a server, and a media server is linked through its own
-  // core. Nothing without a core beside the binary.
-  static void startOwnCore();
   // What the launch asked to open: a file, as an absolute path, or a
   // lumeo:// link; empty for neither.
   Q_INVOKABLE QString target() const { return m_target; }

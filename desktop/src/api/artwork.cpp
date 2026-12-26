@@ -11,8 +11,8 @@
 #include <QNetworkReply>
 #include <QPainter>
 #include <QQmlEngine>
+#include <QThreadPool>
 #include <QTimerEvent>
-#include <QtConcurrent>
 
 #include <algorithm>
 #include <vector>
@@ -112,10 +112,17 @@ public:
 
   void fetch() {
     if (m_url.isLocalFile()) {
-      QtConcurrent::run([path = m_url.toLocalFile()] {
+      QPointer<Response> self(this);
+      const QString path = m_url.toLocalFile();
+      QThreadPool::globalInstance()->start([self, path] {
         QFile file(path);
-        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-      }).then(this, [this](const QByteArray &bytes) { decodeAndFinish(bytes); });
+        const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        if (self)
+          QMetaObject::invokeMethod(self, [self, bytes] {
+            if (self)
+              self->decodeAndFinish(bytes);
+          }, Qt::QueuedConnection);
+      });
       return;
     }
     if (!m_network) {
@@ -188,17 +195,25 @@ private:
     // holding one of its own may end first.
     const bool measure = !m_ink && !m_blur && m_patient;
     const QString url = m_url.toString();
-    QtConcurrent::run(decode, bytes, m_requested, m_ink, m_blur, measure)
-        .then(this, [this, url](const Decoded &decoded) {
+    QPointer<Response> self(this);
+    const QSize requested = m_requested;
+    const bool ink = m_ink, blur = m_blur;
+    QThreadPool::globalInstance()->start([self, bytes, requested, ink, blur, measure, url] {
+      const Decoded decoded = decode(bytes, requested, ink, blur, measure);
+      if (self)
+        QMetaObject::invokeMethod(self, [self, url, decoded] {
+          if (!self)
+            return;
           if (decoded.image.isNull()) {
-            fail("not an image");
+            self->fail("not an image");
             return;
           }
           if (decoded.tone >= 0.0)
             ArtworkTone::record(url, decoded.tone);
-          m_image = decoded.image;
-          emit finished();
-        });
+          self->m_image = decoded.image;
+          emit self->finished();
+        }, Qt::QueuedConnection);
+    });
   }
 
   void fail(const QString &why) {

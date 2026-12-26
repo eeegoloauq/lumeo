@@ -76,12 +76,9 @@ every viewer reaches for stay.
 What stays off Advanced player keys is mpv's own default set: the arrows
 (ours at `seekStep`, Shift with them for exact seeks, Up/Down for a minute),
 Space, `9`/`0` and the wheel for volume, `m`, `,`/`.`, `[`/`]`, `v`, `s`,
-`I`, PgDn for the previous chapter, PgUp for the next episode, Home for the
+`I`, PgDn/PgUp for the previous/next chapter, Home for the
 start of the file and End for the end of the file, plus every binding with a modifier and mpv's media, mouse
-and wheel keys. PgUp starts the next episode at once whenever one is known,
-even before its card is offered (and over the credits it takes the card at
-once); with no next episode — a film or the last one — it is mpv's next
-chapter as before. End seeks to the end, which runs the usual end offer; mpv
+and wheel keys. End seeks to the end, which runs the usual end offer; mpv
 binds nothing to it. The player's own actions — Esc, `q`, `c`, `f`, F11,
 Alt+0/1/2 and T — are always there. What is left to Advanced
 player keys is the rest of mpv's single keys: picture tweaks on `1`–`8`,
@@ -109,8 +106,7 @@ the interface waits on mpv").
 No key is ours. The player's own actions are bindings in an mpv input
 section (`ESC` → `script-message lumeo escape`, `q` → `script-message lumeo
 back`, `c` → `script-message lumeo tracks`, `f`, `F11` and `MBTN_LEFT_DBL`
-→ `script-message lumeo fullscreen`, `MBTN_LEFT` → `cycle pause`, `PGUP` →
-`script-message lumeo next`, `END` → seek to the end), and the player answers
+→ `script-message lumeo fullscreen`, `MBTN_LEFT` → `cycle pause`, `END` → seek to the end), and the player answers
 the `client-message` it reads among mpv's events. The same section carries
 the `ignore` overrides when Advanced player keys is off. mpv's precedence
 then decides: the console's forced bindings win while it is open, and a

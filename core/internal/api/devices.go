@@ -89,6 +89,17 @@ func (s *Server) requireAdministrator(w http.ResponseWriter, r *http.Request) bo
 	return false
 }
 
+// adminOnly restricts server-local or administrative routes to the owner token
+// whenever token authentication is active.
+func (s *Server) adminOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.token != "" && !s.requireAdministrator(w, r) {
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdministrator(w, r) {
 		return

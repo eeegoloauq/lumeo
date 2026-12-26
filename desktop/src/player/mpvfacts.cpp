@@ -80,8 +80,6 @@ QString ownLabel(const QString &cmd) {
     return qtTrId("playerShortcutSizeVideo");
   if (cmd == "script-message lumeo size-double")
     return qtTrId("playerShortcutSizeDouble");
-  if (cmd == "script-message lumeo next")
-    return qtTrId("playerShortcutNextEpisode");
   return {};
 }
 
@@ -525,9 +523,6 @@ QStringList MpvFacts::ownBindings(int seekStep, bool stayOnTop, bool advanced) {
       "f script-message lumeo fullscreen",
       "F11 script-message lumeo fullscreen",
       "MBTN_LEFT_DBL script-message lumeo fullscreen",
-      // PgUp starts the next episode at once, before the card is offered;
-      // with none it falls back to mpv's next chapter in Player.qml.
-      "PGUP script-message lumeo next",
       // mpv binds nothing to End; every player's End goes to the end.
       "END seek 100 absolute-percent+exact",
       QString("LEFT seek -%1").arg(seekStep),
