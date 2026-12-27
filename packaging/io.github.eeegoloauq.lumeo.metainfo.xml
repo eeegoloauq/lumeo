@@ -79,8 +79,8 @@
           <li xml:lang="ru">Кэширование постеров и фонов в памяти и на диске.</li>
           <li>Faster startup, Library loading, and opening Settings.</li>
           <li xml:lang="ru">Ускорен запуск, открытие «Моего списка» и настроек.</li>
-          <li>Faster cached catalog loading and watch-progress saving.</li>
-          <li xml:lang="ru">Ускорена загрузка кэшированного каталога и сохранение прогресса просмотра.</li>
+          <li>Faster cached catalog (~53%) and progress saving (~78%) on low-power hardware.</li>
+          <li xml:lang="ru">Ускорена загрузка кэшированного каталога (~53%) и сохранение прогресса (~78%) на слабых ПК.</li>
           <li>Smoother wheel scrolling in the copies list.</li>
           <li xml:lang="ru">Плавная прокрутка колёсиком в списке копий.</li>
           <li>Simpler title context menu with grouped actions.</li>
