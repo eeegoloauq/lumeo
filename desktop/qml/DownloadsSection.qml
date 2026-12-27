@@ -10,6 +10,7 @@ SettingsBlock {
     id: block
 
     required property var settings
+    required property CoreStatus coreStatus
 
     title: qsTrId("settingsDownloads")
     section: "downloads"
@@ -46,7 +47,6 @@ SettingsBlock {
                .replace(/^file:\/\//, "") + "/Lumeo"
 
     Storage { id: disk }
-    CoreStatus { id: coreStatus }
 
     Connections {
         id: policyChange
@@ -58,7 +58,7 @@ SettingsBlock {
             policyChange.pending = false
             Downloads.refresh()
             disk.load()
-            coreStatus.load()
+            block.coreStatus.load()
         }
     }
 
@@ -142,18 +142,18 @@ SettingsBlock {
         // that is this one.
         SettingRow {
             label: qsTrId("settingsVideos")
-            hint: coreStatus.downloadDir
+            hint: block.coreStatus.downloadDir
 
             RowButton {
-                visible: Core.onThisMachine && coreStatus.downloadDir !== ""
+                visible: Core.onThisMachine && block.coreStatus.downloadDir !== ""
                 text: qsTrId("commonOpen")
-                onClicked: Qt.openUrlExternally("file://" + coreStatus.downloadDir)
+                onClicked: Qt.openUrlExternally("file://" + block.coreStatus.downloadDir)
             }
             RowButton {
                 visible: Core.onThisMachine && block.known
                 text: qsTrId("commonChange")
-                onClicked: Desktop.pickFolder(qsTrId("settingsDownloadFolderQuestion"), coreStatus.downloadDir, path => {
-                    if (path !== coreStatus.downloadDir)
+                onClicked: Desktop.pickFolder(qsTrId("settingsDownloadFolderQuestion"), block.coreStatus.downloadDir, path => {
+                    if (path !== block.coreStatus.downloadDir)
                         block.setPolicy({ downloadDir: path })
                 })
             }

@@ -108,6 +108,10 @@ ShellPage {
 
     scrolled: view.contentY > -view.topMargin
 
+    // Shared across DownloadsSection and AboutSection so opening Settings does
+    // not fire duplicate /healthz and /api/v1/about requests.
+    readonly property CoreStatus coreStatus: CoreStatus {}
+
     Component.onCompleted: if (section !== "") pressed = section
     Binding {
         target: view
@@ -136,13 +140,13 @@ ShellPage {
             AppearanceSection { settings: page }
             PlaybackSection { settings: page }
             AudioSubtitlesSection { settings: page }
-            DownloadsSection { settings: page }
+            DownloadsSection { settings: page; coreStatus: page.coreStatus }
             SourcesSection {
                 backTo: page.backTo
                 onBack: page.back()
             }
             ShortcutsSection { settings: page }
-            AboutSection { settings: page }
+            AboutSection { settings: page; coreStatus: page.coreStatus }
         }
     }
 

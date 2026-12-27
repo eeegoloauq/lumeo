@@ -11,6 +11,7 @@ SettingsBlock {
     id: block
 
     required property var settings
+    required property CoreStatus coreStatus
 
     // Kept to codecs a catalogue copy is likely to use.
     readonly property var video: ["h264", "hevc", "av1", "vp9"]
@@ -45,8 +46,6 @@ SettingsBlock {
 
     title: qsTrId("settingsAbout")
     section: "about"
-
-    CoreStatus { id: coreStatus }
 
     SettingsCard {
         SettingRow {
@@ -98,29 +97,29 @@ SettingsBlock {
         }
         SettingRow {
             label: qsTrId("settingsCore")
-            hint: coreStatus.providers > 0 ? qsTrId("settingsProviderCount", coreStatus.providers) : ""
+            hint: block.coreStatus.providers > 0 ? qsTrId("settingsProviderCount", block.coreStatus.providers) : ""
 
             Rectangle {
                 width: 8
                 height: 8
                 radius: 4
-                color: coreStatus.asking ? Tokens.muted : coreStatus.answering ? Tokens.up : Tokens.down
+                color: block.coreStatus.asking ? Tokens.muted : block.coreStatus.answering ? Tokens.up : Tokens.down
             }
-            Value { text: coreStatus.address; font.family: "monospace" }
+            Value { text: block.coreStatus.address; font.family: "monospace" }
             Value {
-                text: coreStatus.asking ? qsTrId("commonAsking")
-                    : coreStatus.answering ? qsTrId("commonAnswering") : qsTrId("commonNotAnswering")
-                color: coreStatus.asking ? Tokens.muted : coreStatus.answering ? Tokens.up : Tokens.down
+                text: block.coreStatus.asking ? qsTrId("commonAsking")
+                    : block.coreStatus.answering ? qsTrId("commonAnswering") : qsTrId("commonNotAnswering")
+                color: block.coreStatus.asking ? Tokens.muted : block.coreStatus.answering ? Tokens.up : Tokens.down
             }
             RowButton {
-                visible: !coreStatus.asking && !coreStatus.answering
+                visible: !block.coreStatus.asking && !block.coreStatus.answering
                 text: qsTrId("commonTryAgain")
-                onClicked: coreStatus.load()
+                onClicked: block.coreStatus.load()
             }
         }
-        ErrorRow { message: coreStatus.error }
+        ErrorRow { message: block.coreStatus.error }
         SettingRow {
-            visible: coreStatus.providers === 0
+            visible: block.coreStatus.providers === 0
             label: qsTrId("settingsSourceProviders")
             Value { text: qsTrId("settingsNoProviders"); color: Tokens.warn }
         }
@@ -176,12 +175,12 @@ SettingsBlock {
             }
         }
         SettingRow {
-            visible: Core.onThisMachine && coreStatus.logPath !== ""
+            visible: Core.onThisMachine && block.coreStatus.logPath !== ""
             label: qsTrId("settingsCoreLog")
-            hint: coreStatus.logPath
+            hint: block.coreStatus.logPath
             RowButton {
                 text: qsTrId("commonOpen")
-                onClicked: Qt.openUrlExternally("file://" + coreStatus.logPath.replace(/[\\/][^\\/]*$/, ""))
+                onClicked: Qt.openUrlExternally("file://" + block.coreStatus.logPath.replace(/[\\/][^\\/]*$/, ""))
             }
         }
         SettingRow {

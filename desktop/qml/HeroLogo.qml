@@ -18,14 +18,14 @@ Item {
 
     Timer {
         id: late
-        interval: 400
-        running: true
+        interval: 600
+        running: logo.url !== "" && image.status !== Image.Ready
     }
 
     Text {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        opacity: image.status === Image.Error || (!late.running && image.status !== Image.Ready) ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        opacity: logo.url === "" || image.status === Image.Error || (!late.running && image.status !== Image.Ready) ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
         text: logo.title
         color: "white"
         font.family: Tokens.fontSans
@@ -47,6 +47,6 @@ Item {
         fillMode: Image.PreserveAspectFit
         horizontalAlignment: Image.AlignLeft
         opacity: status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { enabled: !late.running; NumberAnimation { duration: 120 } }
     }
 }

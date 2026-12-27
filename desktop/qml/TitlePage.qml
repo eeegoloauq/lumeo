@@ -429,6 +429,7 @@ ShellPage {
                                 (page.shown.genres ?? []).slice(0, 3).join(" / ")]
                     }
                     badges: copies.picked >= 0 ? Words.qualityBadges(copies.sources[copies.picked]) : []
+                    reserveBadges: true
                 }
                 Item { width: 1; height: 24 }
                 Row {

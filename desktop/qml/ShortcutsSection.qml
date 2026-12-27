@@ -12,11 +12,15 @@ SettingsBlock {
     required property var settings
 
     property bool all
+    property bool populated: false
 
     readonly property var current: Preferences.current
     readonly property bool advanced: current.advancedKeys ?? false
-    readonly property var lines: MpvFacts.answered
+    readonly property var lines: populated && MpvFacts.answered
         ? MpvFacts.shortcutLines(current.seekStep ?? 5, all, advanced) : []
+    // Defer constructing the shortcut grid by one tick so opening Settings
+    // paints the visible top sections immediately.
+    Component.onCompleted: Qt.callLater(() => { block.populated = true })
     // Two columns where there is room for them.
     readonly property int columns: width < 560 ? 1 : 2
 

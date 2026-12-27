@@ -195,18 +195,23 @@ Drawer {
             wrapMode: Text.Wrap
         }
 
-        ListView {
-            id: list
-            objectName: "sources"
+        Item {
             width: parent.width
             height: drawer.height - 64 - (drawer.refusal !== "" ? 40 : 0)
-            clip: true
-            model: drawer.rows
-            bottomMargin: 24
-            boundsBehavior: Flickable.StopAtBounds
-            highlightMoveDuration: 0
-            Keys.onReturnPressed: drawer.act(drawer.rows[currentIndex])
-            Keys.onEnterPressed: drawer.act(drawer.rows[currentIndex])
+
+            ListView {
+                id: list
+                objectName: "sources"
+                anchors.fill: parent
+                clip: true
+                model: drawer.rows
+                reuseItems: true
+                cacheBuffer: 600
+                bottomMargin: 24
+                boundsBehavior: Flickable.StopAtBounds
+                highlightMoveDuration: 0
+                Keys.onReturnPressed: drawer.act(drawer.rows[currentIndex])
+                Keys.onEnterPressed: drawer.act(drawer.rows[currentIndex])
 
             delegate: ItemDelegate {
                 id: row
@@ -427,6 +432,9 @@ Drawer {
                     }
                 }
             }
+            }
+
+            WheelScroll { flickable: list }
         }
     }
 }

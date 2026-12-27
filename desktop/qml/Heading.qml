@@ -16,6 +16,9 @@ Column {
     property var facts: []
     // Short monochrome release badges shown beside the facts ("4K", "DV").
     property var badges: []
+    // Reserve the badge row's height even before sources arrive so nothing
+    // above jumps upward when quality tags appear.
+    property bool reserveBadges: false
     // The rating bold, where it heads the line on its own.
     property bool strongRating
     property real overviewWidth: 520
@@ -25,27 +28,16 @@ Column {
     property bool expandable: false
     property bool expanded: false
 
-    Loader {
+    // Fixed height for the logo/title slot so switching from a catalog row
+    // (no logo yet) to detailed metadata (with logo) never shifts the layout.
+    Item {
         width: Math.min(640, heading.width)
-        sourceComponent: heading.item.logo ? logo : name
+        height: 132
 
-        Component {
-            id: logo
-            HeroLogo { url: heading.item.logo; title: heading.item.title }
-        }
-        Component {
-            id: name
-            Text {
-                text: heading.item.title ?? ""
-                color: "white"
-                font.family: Tokens.fontSans
-                font.pixelSize: Tokens.textHero
-                font.weight: Font.Bold
-                font.letterSpacing: -1.2
-                lineHeightMode: Text.FixedHeight
-                lineHeight: Tokens.textHero * 1.05
-                wrapMode: Text.Wrap
-            }
+        HeroLogo {
+            anchors.fill: parent
+            url: heading.item.logo ?? ""
+            title: heading.item.title ?? ""
         }
     }
     Item { width: 1; height: 14 }
@@ -120,36 +112,43 @@ Column {
     }
     // Technical badges sit on their own quiet row beneath the overview so the
     // facts line stays uncluttered and badges never crowd the genres.
-    Item { width: 1; height: 10; visible: badgeRow.visible }
-    Flow {
-        id: badgeRow
-        objectName: "qualityBadges"
+    Item { width: 1; height: 10; visible: badgeSlot.visible }
+    Item {
+        id: badgeSlot
         width: parent.width
-        spacing: 6
-        visible: heading.badges.length > 0
+        height: Math.max(18, badgeRow.implicitHeight)
+        visible: heading.reserveBadges || heading.badges.length > 0
 
-        Repeater {
-            model: heading.badges
+        Flow {
+            id: badgeRow
+            objectName: "qualityBadges"
+            width: parent.width
+            spacing: 6
+            visible: heading.badges.length > 0
 
-            Rectangle {
-                id: badge
-                required property string modelData
-                height: 18
-                width: badgeText.implicitWidth + 10
-                radius: 3
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.alpha(Tokens.text, 0.45)
+            Repeater {
+                model: heading.badges
 
-                Text {
-                    id: badgeText
-                    anchors.centerIn: parent
-                    text: badge.modelData
-                    color: Tokens.text
-                    font.family: Tokens.fontSans
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
-                    font.letterSpacing: 0.3
+                Rectangle {
+                    id: badge
+                    required property string modelData
+                    height: 18
+                    width: badgeText.implicitWidth + 10
+                    radius: 3
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.alpha(Tokens.text, 0.45)
+
+                    Text {
+                        id: badgeText
+                        anchors.centerIn: parent
+                        text: badge.modelData
+                        color: Tokens.text
+                        font.family: Tokens.fontSans
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
+                        font.letterSpacing: 0.3
+                    }
                 }
             }
         }
