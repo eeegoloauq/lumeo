@@ -108,7 +108,9 @@ Item {
         }
 
         function test_myListSaysHowFarAndComesBackFromATitleReadAgain() {
-            tryVerify(() => !!findChild(shell, "listed-" + film.id), 5000, "the list")
+            tryVerify(() => !!findChild(shell, "listed-" + film.id)
+                      && !!findChild(shell, "fresh-" + show.id)
+                      && !!findChild(shell, "comingUp-" + show.id), 5000, "the list and shelves")
             // The shelves came with the list and grew the grid's header: the
             // page stays at its top rather than where the grid was.
             const grid = findChild(shell, "myList")
@@ -166,8 +168,14 @@ Item {
         // A stage narrows the grid for now; a kind is kept on this machine,
         // as the order is.
         function test_aStageAndAKindNarrowTheList() {
-            tryVerify(() => !!findChild(shell, "listed-" + film.id), 5000, "the list")
-            mouseClick(findChild(shell, "stage-toWatch"))
+            tryVerify(() => !!findChild(shell, "listed-" + film.id)
+                      && !!findChild(shell, "comingUp-" + show.id), 5000, "the list")
+            const grid = findChild(shell, "myList")
+            waitForPolish(grid)
+            const toWatch = findChild(shell, "stage-toWatch")
+            grid.contentY = toWatch.mapToItem(grid.contentItem, 0, 0).y - 300
+            waitForPolish(grid)
+            mouseClick(toWatch)
             compare(titles(), ["Nosferatu"])
             mouseClick(findChild(shell, "stage-watched"))
             compare(titles(), [])
@@ -331,7 +339,12 @@ Item {
         }
 
         function test_comingUpOpensWhereWatchingGoesOn() {
-            tryVerify(() => !!findChild(shell, "comingUp-" + show.id), 5000, "Coming up")
+            const grid = findChild(shell, "myList")
+            tryVerify(() => {
+                const card = findChild(shell, "comingUp-" + show.id)
+                return !!card && card.height > 0 && grid.contentY === grid.originY
+            }, 5000, "Coming up")
+            waitForRendering(shell)
             fakeCore.answer("GET", "/api/v1/progress/" + show.id, 200, {
                 entries: [{ season: 1, episode: 1, watched: true, updatedAt: at(1) }],
                 next: { season: 1, episode: 2 },

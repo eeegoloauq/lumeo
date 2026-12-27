@@ -129,7 +129,7 @@ Item {
             verify(!findChild(player, "tracksMenu").visible, "a pick closes the menu")
             tryVerify(() => bodies("PATCH /api/v1/choices/" + item).length === 1)
             compare(JSON.stringify(bodies("PATCH /api/v1/choices/" + item)[0]),
-                    JSON.stringify({ subtitle: { language: "eng", title: "English Honorifics" } }))
+                    JSON.stringify({ subtitle: { forced: false, language: "eng", title: "English Honorifics" } }))
 
             openMenu()
             mouseClick(row("audio-2"))
@@ -216,7 +216,7 @@ Item {
             mouseClick(row("subtitle-1"))
             tryVerify(() => bodies("PATCH /api/v1/choices/" + item).length === 1)
             compare(JSON.stringify(bodies("PATCH /api/v1/choices/" + item)[0]),
-                    JSON.stringify({ subtitle: { language: "eng", title: "English Full" } }))
+                    JSON.stringify({ subtitle: { forced: false, language: "eng", title: "English Full" } }))
         }
 
         // The last pick wins: a file that arrives after Off stays off screen.
