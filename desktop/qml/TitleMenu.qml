@@ -25,8 +25,8 @@ Menu {
     readonly property bool header: onPage && !episode && !seasonTab
     readonly property bool upcoming: !!episode?.released && new Date(episode.released) > new Date()
 
-    // The title and the viewer's marks on it, asked for each time the menu
-    // opens; until they answer, the rows that need them wait.
+    // The title and the viewer's marks on it; rows stay fixed in layout from
+    // the moment the menu opens so nothing pops in or resizes mid-open.
     property Title about: null
     property Mine mine: null
     readonly property bool ready: !!about && about.status === Title.Ready
@@ -48,11 +48,15 @@ Menu {
     // title's on a poster or a Continue watching card, whose episode is half
     // seen.
     readonly property bool scoresEpisode: !!episode && (onPage || !!target.history)
-    readonly property var trailers: ready && MpvFacts.ytdl ? about.item.trailers ?? [] : []
 
-    // A title to play, as the shell opens one, or its trailer.
+    // Group visibility helpers so separators never double up or dangle.
+    readonly property bool hasGroup1: menuPlay.visible || menuDownload.visible || menuDelete.visible
+    readonly property bool hasGroup2: menuList.visible || menuRate.visible || menuWatched.visible
+                                      || menuWatchedUpTo.visible || menuForget.visible
+    readonly property bool hasGroup3: menuHide.visible || menuLink.visible
+
+    // A title to play, as the shell opens one.
     signal play(var item, var at)
-    signal trailer(var trailer, string name)
     // A line for the toast.
     signal say(string text)
 
@@ -173,7 +177,22 @@ Menu {
         }
     }
 
+    component Divider: MenuSeparator {
+        height: visible ? implicitHeight : 0
+        implicitHeight: 9
+        topPadding: 4
+        bottomPadding: 4
+        leftPadding: 10
+        rightPadding: 10
+        contentItem: Rectangle {
+            implicitHeight: 1
+            color: Tokens.line
+        }
+    }
+
+    // Group 1: Play / Download
     Choice {
+        id: menuPlay
         objectName: "menuPlay"
         visible: !titleMenu.seasonTab && !titleMenu.upcoming && !titleMenu.header
         glyph: "play_arrow"
@@ -186,28 +205,36 @@ Menu {
         }
     }
     Choice {
-        objectName: "menuTrailer"
-        // The page plays its own, less those found not to play here.
-        visible: titleMenu.header ? !!titleMenu.target.trailer : !titleMenu.onPage && titleMenu.trailers.length > 0
-        glyph: "movie"
-        text: qsTrId("itemTrailer")
+        id: menuDownload
+        objectName: "menuDownload"
+        // Nothing of it yet; one arriving is the downloads panel's.
+        visible: titleMenu.seasonTab ? !!titleMenu.target.download && (titleMenu.target.aired ?? 0) > 0
+                                : !!titleMenu.one && !titleMenu.upcoming && !titleMenu.download.id && !titleMenu.header
+        usable: titleMenu.seasonTab || titleMenu.ready
+        glyph: "download"
+        text: titleMenu.seasonTab ? qsTrId("menuDownloadSeason") : qsTrId("commonDownload")
         onTriggered: {
-            if (titleMenu.header) {
-                titleMenu.target.trailer()
-                return
-            }
-            const item = titleMenu.item
-            titleMenu.trailer({
-                urls: titleMenu.trailers,
-                poster: item.poster,
-                start: 0,
-                play: qsTrId("commonPlay"),
-                played: () => titleMenu.play(item, null),
-                failed: () => {},
-            }, item.title)
+            if (titleMenu.seasonTab)
+                titleMenu.target.download()
+            else
+                titleMenu.about.downloadSeason([{season: titleMenu.one.season, number: titleMenu.one.episode}])
         }
     }
     Choice {
+        id: menuDelete
+        objectName: "menuDelete"
+        visible: !!titleMenu.one && titleMenu.download.state === "done"
+        glyph: "delete"
+        danger: true
+        text: qsTrId("menuDeleteDownload")
+        onTriggered: Downloads.stop(titleMenu.download.id)
+    }
+
+    Divider { visible: titleMenu.hasGroup1 && titleMenu.hasGroup2 }
+
+    // Group 2: List / Rate / Watched
+    Choice {
+        id: menuList
         objectName: "menuList"
         visible: !titleMenu.onPage
         usable: titleMenu.mine?.known ?? false
@@ -216,23 +243,44 @@ Menu {
         onTriggered: titleMenu.mine.toggle()
     }
     Choice {
+        id: menuRate
+        objectName: "menuRate"
+        visible: !titleMenu.seasonTab && !titleMenu.upcoming && (!titleMenu.onPage || !!titleMenu.episode)
+        usable: titleMenu.mine?.known ?? false
+        glyph: "star"
+        text: titleMenu.rateText()
+        detail: (titleMenu.mine?.score ?? 0) > 0 ? Words.count(titleMenu.mine.score) : ""
+        onTriggered: {
+            scorePicker.x = titleMenu.x
+            scorePicker.y = titleMenu.y
+            scorePicker.open()
+        }
+    }
+    Choice {
+        id: menuWatched
         objectName: "menuWatched"
-        readonly property bool seen: !!titleMenu.entry && titleMenu.entry.watched && titleMenu.entry.position === 0
-        // A series as a whole: offered until it is caught up with.
+        readonly property bool seen: titleMenu.one
+            ? (!!titleMenu.entry && titleMenu.entry.watched && titleMenu.entry.position === 0)
+            : (titleMenu.ready && titleMenu.entries.length > 0 && !titleMenu.about.progress.next)
+        // On a poster, one toggle handles both watched and unwatched; on the
+        // title page header, menuForget handles resetting a series.
         visible: !titleMenu.seasonTab && !titleMenu.upcoming
-                 && (!!titleMenu.one || !titleMenu.ready || titleMenu.entries.length === 0 || !!titleMenu.about.progress.next)
+                 && (!titleMenu.header || !titleMenu.series || !seen)
         usable: titleMenu.ready
         glyph: seen ? "visibility_off" : "visibility"
-        text: !titleMenu.one ? qsTrId("menuMarkSeriesWatched")
+        text: !titleMenu.one ? (seen ? qsTrId("menuMarkSeriesUnwatched") : qsTrId("menuMarkSeriesWatched"))
               : seen ? qsTrId("menuMarkUnwatched") : qsTrId("menuMarkWatched")
         onTriggered: {
             if (titleMenu.one)
                 Viewing.mark(titleMenu.item.id, titleMenu.one.season, titleMenu.one.episode, !seen)
+            else if (seen)
+                Viewing.forget(titleMenu.item.id)
             else
                 Viewing.markThrough(titleMenu.item.id)
         }
     }
     Choice {
+        id: menuWatchedUpTo
         objectName: "menuWatchedUpTo"
         // An episode's card or a season's tab on the title's page; specials
         // are not part of the run.
@@ -248,13 +296,21 @@ Menu {
         }
     }
     Choice {
+        id: menuForget
         objectName: "menuForget"
-        visible: titleMenu.series && titleMenu.entries.length > 0
+        // Series reset stays on the title page; posters use the single
+        // menuWatched toggle above.
+        visible: titleMenu.onPage && titleMenu.series && titleMenu.entries.length > 0
         glyph: "visibility_off"
         text: qsTrId("menuMarkSeriesUnwatched")
         onTriggered: Viewing.forget(titleMenu.item.id)
     }
+
+    Divider { visible: (titleMenu.hasGroup1 || titleMenu.hasGroup2) && titleMenu.hasGroup3 }
+
+    // Group 3: Continue / Copy link
     Choice {
+        id: menuHide
         objectName: "menuHide"
         visible: !!titleMenu.target.continuing
         glyph: "close"
@@ -262,43 +318,12 @@ Menu {
         onTriggered: Viewing.hide(titleMenu.item.id)
     }
     Choice {
-        objectName: "menuRate"
-        visible: !titleMenu.seasonTab && !titleMenu.upcoming && (!titleMenu.onPage || !!titleMenu.episode)
-        usable: titleMenu.mine?.known ?? false
-        glyph: "star"
-        text: titleMenu.rateText()
-        detail: (titleMenu.mine?.score ?? 0) > 0 ? Words.count(titleMenu.mine.score) : ""
-        onTriggered: {
-            scorePicker.x = titleMenu.x
-            scorePicker.y = titleMenu.y
-            scorePicker.open()
-        }
-    }
-    Choice {
-        objectName: "menuDownload"
-        // Nothing of it yet; one arriving is the downloads panel's.
-        visible: titleMenu.seasonTab ? !!titleMenu.target.download && (titleMenu.target.aired ?? 0) > 0
-                                : !!titleMenu.one && !titleMenu.upcoming && !titleMenu.download.id && !titleMenu.header
-        glyph: "download"
-        text: titleMenu.seasonTab ? qsTrId("menuDownloadSeason") : qsTrId("commonDownload")
-        onTriggered: {
-            if (titleMenu.seasonTab)
-                titleMenu.target.download()
-            else
-                titleMenu.about.downloadSeason([{season: titleMenu.one.season, number: titleMenu.one.episode}])
-        }
-    }
-    Choice {
-        objectName: "menuDelete"
-        visible: !!titleMenu.one && titleMenu.download.state === "done"
-        glyph: "delete"
-        danger: true
-        text: qsTrId("menuDeleteDownload")
-        onTriggered: Downloads.stop(titleMenu.download.id)
-    }
-    Choice {
+        id: menuLink
         objectName: "menuLink"
-        visible: (!titleMenu.onPage || titleMenu.header) && titleMenu.ready && titleMenu.about.link !== ""
+        // Always visible when applicable so it never pops in late and resizes
+        // the open menu; becomes usable once the title's link is ready.
+        visible: !titleMenu.onPage || titleMenu.header
+        usable: titleMenu.ready && titleMenu.about.link !== ""
         glyph: "link"
         text: qsTrId("menuCopyLink")
         onTriggered: {

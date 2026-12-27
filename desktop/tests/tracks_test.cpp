@@ -8,8 +8,10 @@
 
 namespace {
 
-QVariantMap sub(int id, const QString &lang, bool selected = false, bool forced = false) {
-  return {{"id", id}, {"type", "sub"}, {"lang", lang}, {"selected", selected}, {"forced", forced}};
+QVariantMap sub(int id, const QString &lang, bool selected = false, bool forced = false,
+                const QString &title = {}) {
+  return {{"id", id}, {"type", "sub"}, {"lang", lang}, {"selected", selected}, {"forced", forced},
+          {"title", title}};
 }
 
 } // namespace
@@ -51,6 +53,26 @@ private slots:
     QCOMPARE(Tracks::subtitleForAudio({sub(1, "eng"), sub(2, "rus")}, true, rank), "2");
     QCOMPARE(Tracks::subtitleForAudio({sub(1, "eng", true), sub(2, "rus")}, true, rank), "");
     QCOMPARE(Tracks::subtitleForAudio({sub(1, "jpn")}, true, rank), "");
+    // Prefer full subtitles over signs/forced tracks in the same language.
+    QCOMPARE(Tracks::subtitleForAudio({sub(1, "eng", false, false, "Signs & Songs"),
+                                       sub(2, "eng", false, false, "Full")},
+                                      true, rank),
+             "2");
+  }
+
+  // Next episode keeps full subtitles instead of falling back to signs/forced
+  // even when full subtitles have an empty or episode-specific title (#26).
+  void pickedSubtitlePreservesFullVsSignsAcrossEpisodes() {
+    const QVariantList tracks = {
+        sub(1, "eng", true, false, "Signs & Songs"),
+        sub(2, "eng", false, false, ""),
+        sub(3, "eng", false, false, "Full Dialogue"),
+    };
+    QCOMPARE(Tracks::matchPickedTrack(tracks, {{"language", "eng"}, {"title", ""}, {"forced", false}}, languages), "2");
+    QCOMPARE(Tracks::matchPickedTrack(tracks, {{"language", "en"}, {"title", "English Full"}, {"forced", false}}, languages), "2");
+    QCOMPARE(Tracks::matchPickedTrack(tracks, {{"language", "eng"}, {"title", "Signs & Songs"}, {"forced", true}}, languages), "1");
+    QCOMPARE(Tracks::matchPickedTrack(tracks, {{"language", "eng"}, {"title", "Full Dialogue"}, {"forced", false}}, languages), "3");
+    QCOMPARE(Tracks::matchPickedTrack(tracks, {{"off", true}}, languages), "");
   }
 
   // mpv 0.38 gave the box `sub-border-style`; an older mpv draws it with

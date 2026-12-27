@@ -97,6 +97,12 @@ public:
   // forced track, which carries the lines not in the soundtrack's language.
   static QString subtitleForAudio(const QVariantList &tracks, bool on,
                                   const std::function<int(const QString &)> &rank);
+  // Picks the best matching embedded track in [tracks] for a saved [picked]
+  // choice (language, title, forced/signs role), even when [picked]'s title is
+  // empty or varies slightly between episodes. Returns the track id or empty.
+  static QString matchPickedTrack(const QVariantList &tracks, const QJsonObject &picked,
+                                  const Languages &names);
+  static bool isSignsOrForced(const QVariantMap &track);
 
 signals:
   void changed();

@@ -120,38 +120,6 @@ Item {
             compare(watched.signalArguments[0][0], "d1")
         }
 
-        // Trailers are offered where yt-dlp can play them, all in the
-        // metadata's order, with the title's Play to start from them.
-        function test_theTrailerPlaysWhereYtdlpIs() {
-            for (let i = 0; i < 3; ++i)
-                fakeCore.answer("GET", "/api/v1/items/tt" + (2000 + i), 200, {
-                    id: "tt" + (2000 + i), kind: "movie", title: "Film " + i, year: 1920 + i,
-                    trailers: ["https://www.youtube.com/watch?v=0000trailer", "https://www.youtube.com/watch?v=1111trailer"] })
-            LocalSettings.trailerPreviews = false
-            film()
-            const menu = openMore()
-            verify(!menuRow("menuTrailer"), "no trailer without yt-dlp")
-            menu.close()
-            tryVerify(() => !menu.visible)
-
-            MpvFacts.ytdl = true
-            trailered.target = shell
-            trailered.clear()
-            openMore()
-            mouseClick(menuRow("menuTrailer"))
-            compare(trailered.count, 1)
-            const [trailer, name] = trailered.signalArguments[0]
-            compare(trailer.urls, ["https://www.youtube.com/watch?v=0000trailer", "https://www.youtube.com/watch?v=1111trailer"])
-            compare(trailer.play, "Play")
-            trailer.played()
-            watched.wait(5000)
-            compare(watched.signalArguments[0][0], "d1")
-            compare(watched.signalArguments[0][1], name)
-
-            MpvFacts.ytdl = false
-            LocalSettings.trailerPreviews = true
-        }
-
         function test_moreInfoOpensTheTitleAndStartsNothing() {
             mouseClick(findChild(shell, "moreInfo"))
             compare(shell.page, "title")

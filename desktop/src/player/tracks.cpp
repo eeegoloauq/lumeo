@@ -266,11 +266,63 @@ void Tracks::onTrackChange(const QString &property, const QString &value) {
     rememberForAudio(value != "no");
 }
 
-// A title's pick is matched by language and title, since a file can have
-// several tracks in one language.
+bool Tracks::isSignsOrForced(const QVariantMap &track) {
+  if (track.value("forced").toBool())
+    return true;
+  const QString title = track.value("title").toString().toLower();
+  if (title.isEmpty())
+    return false;
+  static const QStringList markers = {"sign", "song", "forced", "надпис", "вывеск"};
+  for (const QString &m : markers) {
+    if (title.contains(m))
+      return true;
+  }
+  return false;
+}
+
+QString Tracks::matchPickedTrack(const QVariantList &tracks, const QJsonObject &picked,
+                                 const Languages &names) {
+  if (picked.isEmpty() || picked["off"].toBool() || !picked["providerId"].toString().isEmpty())
+    return {};
+  const QString wantLang = names.canonical(picked["language"].toString());
+  if (wantLang.isEmpty())
+    return {};
+  const QString wantTitle = picked["title"].toString();
+  const bool wantForced = picked.contains("forced")
+                              ? picked["forced"].toBool()
+                              : isSignsOrForced({{"title", wantTitle}});
+
+  QVariantMap best;
+  int bestScore = -1;
+  for (const QVariant &t : tracks) {
+    const QVariantMap track = t.toMap();
+    if (track.value("external").toBool())
+      continue;
+    if (names.canonical(track.value("lang").toString()) != wantLang)
+      continue;
+    const QString title = track.value("title").toString();
+    const bool forced = isSignsOrForced(track);
+    int score = 20;
+    if (!wantTitle.isEmpty() && title == wantTitle) {
+      score = forced == wantForced ? 100 : 80;
+    } else if (forced == wantForced) {
+      score = wantTitle.isEmpty() && title.isEmpty() ? 90 : 60;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = track;
+    }
+  }
+  return best.isEmpty() ? QString() : idOf(best);
+}
+
+// A title's pick is matched by language, title, and full-vs-signs/forced role,
+// since a file can have several tracks in one language and full subtitles
+// often carry an empty or episode-varying title.
 void Tracks::matchTitles() {
   if (!m_opened)
     return;
+  const Languages names = languages();
   const std::pair<QString, QString> kinds[] = {{"aid", "audio"}, {"sid", "sub"}};
   for (const auto &[property, type] : kinds) {
     const QVariantList tracks = tracksOf(type);
@@ -278,16 +330,14 @@ void Tracks::matchTitles() {
       continue;
     m_titlesMatched.insert(type);
     const QJsonObject picked = m_choice[type == "sub" ? "subtitle" : "audio"].toObject();
-    if (picked.isEmpty() || picked["off"].toBool() || picked["title"].toString().isEmpty() ||
-        !picked["providerId"].toString().isEmpty())
+    const QString id = matchPickedTrack(tracks, picked, names);
+    if (id.isEmpty())
       continue;
     for (const QVariant &t : tracks) {
       const QVariantMap track = t.toMap();
-      if (!track.value("external").toBool() &&
-          track.value("lang").toString() == picked["language"].toString() &&
-          track.value("title").toString() == picked["title"].toString()) {
+      if (idOf(track) == id) {
         if (!track.value("selected").toBool())
-          selectOwn(property, idOf(track));
+          selectOwn(property, id);
         break;
       }
     }
@@ -346,9 +396,17 @@ QString Tracks::subtitleForAudio(const QVariantList &tracks, bool on,
   if (!chosen.isEmpty())
     return {};
   for (const QVariant &t : subtitles) {
-    const int r = rank(t.toMap().value("lang").toString());
-    if (r >= 0 && (best.isEmpty() || r < rank(best.value("lang").toString())))
-      best = t.toMap();
+    const QVariantMap track = t.toMap();
+    const int r = rank(track.value("lang").toString());
+    if (r < 0)
+      continue;
+    if (best.isEmpty()) {
+      best = track;
+      continue;
+    }
+    const int bestRank = rank(best.value("lang").toString());
+    if (r < bestRank || (r == bestRank && isSignsOrForced(best) && !isSignsOrForced(track)))
+      best = track;
   }
   return best.isEmpty() ? QString() : idOf(best);
 }
@@ -372,6 +430,8 @@ void Tracks::saveTracks() {
         continue;
       QJsonObject choice{{"language", track.value("lang").toString()},
                          {"title", track.value("title").toString()}};
+      if (property == "sid")
+        choice["forced"] = isSignsOrForced(track);
       const QJsonObject external = m_external.value(track.value("external-filename").toString());
       if (!external["providerId"].toString().isEmpty()) {
         choice["providerId"] = external["providerId"];

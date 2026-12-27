@@ -95,6 +95,9 @@ type Track struct {
 	ProviderID string `json:"providerId,omitempty"`
 	// Off is a subtitle turned off by hand.
 	Off bool `json:"off,omitempty"`
+	// Forced marks a signs/songs or forced subtitle track so the next episode
+	// distinguishes full subtitles from signs-only tracks in the same language.
+	Forced bool `json:"forced,omitempty"`
 }
 
 type Catalog interface {

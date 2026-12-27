@@ -119,11 +119,15 @@ Item {
             verify(!requests().some(r => r.startsWith("DELETE /api/v1/progress/")), "nothing forgotten")
         }
 
-        // Marked unwatched, a series is forgotten only once its undo is over.
+        // Marked unwatched from the title page, a series is forgotten only once
+        // its undo is over.
         function test_aSeriesMarkedUnwatchedWaitsForItsUndo() {
             Viewing.undoTime = 60000
             let card = continuing()
-            mouseClick(card, card.width / 2, 40, Qt.RightButton)
+            mouseClick(card)
+            const more = () => findChild(shell, "titleMore")
+            tryVerify(() => !!more() && more().visible, 5000, "title page opened")
+            mouseClick(more())
             mouseClick(row("menuForget"))
             tryVerify(() => !menu().visible, 2000, "the menu gone")
             const undo = findChild(shell, "toastAction")
@@ -136,7 +140,7 @@ Item {
             verify(!requests().some(r => r.startsWith("DELETE /api/v1/progress/")), "nothing sent before the undo is over")
 
             Viewing.undoTime = 10
-            mouseClick(card, card.width / 2, 40, Qt.RightButton)
+            mouseClick(more())
             mouseClick(row("menuForget"))
             tryVerify(() => requests().includes("DELETE /api/v1/progress/" + show.id), 2000, "forgotten")
         }

@@ -188,7 +188,6 @@ FocusScope {
     TitleMenu {
         id: titleMenu
         onPlay: (item, at) => shell.open(item, true, at)
-        onTrailer: (trailer, name) => shell.trailer(trailer, name)
         onSay: text => toast.say(text)
     }
     Connections {
