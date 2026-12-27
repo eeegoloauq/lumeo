@@ -46,7 +46,6 @@
   <supports>
     <control>pointing</control>
     <control>keyboard</control>
-    <control>gamepad</control>
   </supports>
 
   <screenshots>
@@ -71,6 +70,42 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.1.80~beta.8" date="2026-12-27" type="development">
+      <description>
+        <p>Improved</p>
+        <p xml:lang="ru">Улучшено</p>
+        <ul>
+          <li>Poster and backdrop caching in memory and on disk.</li>
+          <li xml:lang="ru">Кэширование постеров и фонов в памяти и на диске.</li>
+          <li>Faster startup, Library loading, and opening Settings.</li>
+          <li xml:lang="ru">Ускорен запуск, открытие «Моего списка» и настроек.</li>
+          <li>Faster cached catalog loading and watch-progress saving.</li>
+          <li xml:lang="ru">Ускорена загрузка кэшированного каталога и сохранение прогресса просмотра.</li>
+          <li>Smoother wheel scrolling in the copies list.</li>
+          <li xml:lang="ru">Плавная прокрутка колёсиком в списке копий.</li>
+          <li>Simpler title context menu with grouped actions.</li>
+          <li xml:lang="ru">Упрощённое контекстное меню тайтлов с разбивкой по группам.</li>
+        </ul>
+        <p>Fixed</p>
+        <p xml:lang="ru">Исправлено</p>
+        <ul>
+          <li>Title logo and quality badges shifting layout on load.</li>
+          <li xml:lang="ru">Скачки логотипа и бейджей качества при открытии страницы тайтла.</li>
+          <li>Full versus signs subtitle choice resetting between episodes.</li>
+          <li xml:lang="ru">Сброс выбора между полными субтитрами и надписями при смене серии.</li>
+          <li>PageUp skipping to the next episode instead of the next chapter.</li>
+          <li xml:lang="ru">Переход по PageUp к следующей серии вместо следующей главы.</li>
+        </ul>
+        <p>Removed</p>
+        <p xml:lang="ru">Удалено</p>
+        <ul>
+          <li>Gamepad controls.</li>
+          <li xml:lang="ru">Управление геймпадом.</li>
+          <li>Media-server relay mode (direct remote servers remain).</li>
+          <li xml:lang="ru">Режим ретрансляции медиа-сервера (прямое подключение к удалённому серверу сохранено).</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.80~beta.7" date="2026-12-21" type="development">
       <description>
         <p>Improved</p>
