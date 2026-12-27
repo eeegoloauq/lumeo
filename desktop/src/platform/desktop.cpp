@@ -4,7 +4,9 @@
 
 #include <QClipboard>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileDialog>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -29,6 +31,15 @@ void ask(QFileDialog::FileMode mode, const QString &title, const QString &start,
 }
 
 } // namespace
+
+void Desktop::loadFonts() {
+  QDirIterator files(":/qt/qml/Lumeo/fonts", {"*.ttf"});
+  while (files.hasNext())
+    QFontDatabase::addApplicationFont(files.next());
+  QFont sans("IBM Plex Sans");
+  sans.setPixelSize(15);
+  QGuiApplication::setFont(sans);
+}
 
 QString Desktop::system() const {
   return QSysInfo::prettyProductName() + ", " + QSysInfo::kernelType() + " " + QSysInfo::kernelVersion();

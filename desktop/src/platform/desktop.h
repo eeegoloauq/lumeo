@@ -18,6 +18,8 @@ class Desktop : public QObject {
 public:
   using QObject::QObject;
 
+  static void loadFonts();
+
   QString system() const;
   QString playerLog() const;
   Q_INVOKABLE void copy(const QString &text) const;

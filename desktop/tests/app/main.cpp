@@ -1,7 +1,7 @@
 #include "artwork.h"
 #include "core.h"
+#include "desktop.h"
 #include "fakecore.h"
-#include "fonts.h"
 #include "glyphs.h"
 #include "language.h"
 #include "mpvfacts.h"
@@ -52,7 +52,7 @@ public slots:
     // is there.
     MpvFacts::instance()->setProperty("ytdl", false);
     installTranslations(QLocale(QLocale::English));
-    loadFonts();
+    Desktop::loadFonts();
   }
 
   void qmlEngineAvailable(QQmlEngine *engine) {

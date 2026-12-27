@@ -1,6 +1,6 @@
 #include "artwork.h"
+#include "desktop.h"
 #include "fakecore.h"
-#include "fonts.h"
 #include "glyphs.h"
 #include "language.h"
 #include "mpvitem.h"
@@ -177,7 +177,7 @@ public slots:
     // A subtitle as the core serves one from the database, converted.
     fake->file("/api/v1/subtitles/ru", "1\n00:00:00,000 --> 00:00:20,000\nRussian\n", "text/plain");
     installTranslations(QLocale(QLocale::English));
-    loadFonts();
+    Desktop::loadFonts();
   }
 
   void qmlEngineAvailable(QQmlEngine *engine) {

@@ -16,7 +16,6 @@ import (
 	"github.com/eeegoloauq/lumeo/core/internal/catalog"
 	"github.com/eeegoloauq/lumeo/core/internal/egress"
 	"github.com/eeegoloauq/lumeo/core/internal/progress"
-	"github.com/eeegoloauq/lumeo/core/internal/release"
 	"github.com/eeegoloauq/lumeo/core/internal/sources"
 )
 
@@ -107,7 +106,7 @@ func (s *Server) onDisk(ctx context.Context, itemID string, season, episode int,
 		src := sources.MediaSource{
 			ProviderID: "local",
 			RawName:    row.Name,
-			Release:    release.Parse(row.Name),
+			Release:    row.Release,
 			Size:       row.Size,
 			Filename:   row.Name,
 			Path:       row.PackPath,

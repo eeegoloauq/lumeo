@@ -1,6 +1,6 @@
 #include "artwork.h"
 #include "background.h"
-#include "fonts.h"
+#include "desktop.h"
 #include "glyphs.h"
 #include "instance.h"
 #include "language.h"
@@ -54,7 +54,7 @@ int main(int argc, char *argv[]) {
     return 0;
   // Closing the window may only hide it; Main says when the app ends.
   QGuiApplication::setQuitOnLastWindowClosed(false);
-  loadFonts();
+  Desktop::loadFonts();
   // libmpv refuses to start under a locale that writes 1,5 for 1.5, and Qt
   // has just set the one from the environment.
   std::setlocale(LC_NUMERIC, "C");

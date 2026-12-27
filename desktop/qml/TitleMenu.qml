@@ -327,7 +327,7 @@ Menu {
         glyph: "link"
         text: qsTrId("menuCopyLink")
         onTriggered: {
-            titleMenu.about.copyLink()
+            Desktop.copy(titleMenu.about.link)
             titleMenu.say(qsTrId("itemLinkCopied"))
         }
     }

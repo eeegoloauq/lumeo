@@ -55,9 +55,6 @@ public:
   // Where shared links point: a page anyone can open, whose Open button
   // hands lumeo://title/<kind>/<imdb> to an installed Lumeo (site/).
   static const QString sharePage;
-  // The desktop has no share sheet to hand the link to; the person pastes
-  // it wherever they talk.
-  Q_INVOKABLE void copyLink() const;
 
   Q_INVOKABLE void load();
   // Asks for progress again, which a film watched since has moved, and says

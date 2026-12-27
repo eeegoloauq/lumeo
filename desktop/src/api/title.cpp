@@ -4,7 +4,6 @@
 #include "mpvfacts.h"
 #include "downloads.h"
 
-#include <QClipboard>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QRegularExpression>
@@ -49,8 +48,6 @@ QString Title::makeLink() const {
   return sharePage + "/" + m_item["kind"].toString() + "/?" +
          QString::fromUtf8(QUrl::toPercentEncoding(words.join('-')));
 }
-
-void Title::copyLink() const { QGuiApplication::clipboard()->setText(m_link); }
 
 void Title::componentComplete() {
   m_core = qmlEngine(this)->singletonInstance<Core *>("Lumeo", "Core");

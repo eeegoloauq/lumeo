@@ -14,7 +14,6 @@ import (
 	"github.com/eeegoloauq/lumeo/core/internal/catalog"
 	"github.com/eeegoloauq/lumeo/core/internal/preferences"
 	"github.com/eeegoloauq/lumeo/core/internal/progress"
-	"github.com/eeegoloauq/lumeo/core/internal/release"
 	"github.com/eeegoloauq/lumeo/core/internal/subtitles"
 )
 
@@ -189,7 +188,7 @@ func (s *Server) describePlaying(r *http.Request, id string, q *subtitles.Query)
 		return
 	}
 	if d.Name != "" {
-		q.ReleaseName, q.Release = d.Name, release.Parse(d.Name)
+		q.ReleaseName, q.Release = d.Name, d.Release
 	}
 	if q.Season == 0 && q.Episode == 0 {
 		q.Season, q.Episode = d.Season, d.Episode

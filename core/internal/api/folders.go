@@ -13,7 +13,6 @@ import (
 	"github.com/eeegoloauq/lumeo/core/internal/acquire"
 	"github.com/eeegoloauq/lumeo/core/internal/local"
 	"github.com/eeegoloauq/lumeo/core/internal/progress"
-	"github.com/eeegoloauq/lumeo/core/internal/release"
 	"github.com/eeegoloauq/lumeo/core/internal/sources"
 )
 
@@ -66,7 +65,7 @@ func foldersOf(rows []acquire.Download, itemID string, chosen progress.Pack) []f
 		src := sources.MediaSource{
 			ProviderID: "local",
 			RawName:    row.Name,
-			Release:    release.Parse(row.Name),
+			Release:    row.Release,
 			Size:       row.Size,
 			Filename:   row.Name,
 			Path:       row.PackPath,
