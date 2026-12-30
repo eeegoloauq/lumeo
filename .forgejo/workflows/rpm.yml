@@ -1,0 +1,57 @@
+# Manual RPM build for testing dev on Fedora.
+name: rpm
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rpm:
+    runs-on: docker
+    container:
+      image: local/qt-rpm:latest
+      volumes:
+        - ci-qt:/root/.cache/qt
+        - ci-ccache:/root/.cache/ccache
+        - ci-go-mod:/go/pkg/mod
+        - ci-go-build:/root/.cache/go-build
+    env:
+      CCACHE_DIR: /root/.cache/ccache/lumeo-rpm
+      CCACHE_MAXSIZE: 1G
+      CCACHE_COMPRESS: "true"
+      GOPATH: /go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Ensure Go toolchain
+        run: |
+          GO_VER=$(awk '/^go /{print $2; exit}' core/go.mod)
+          if [ ! -x "/root/.cache/go-build/go-${GO_VER}/bin/go" ]; then
+            curl -fsSL "https://go.dev/dl/go${GO_VER}.linux-amd64.tar.gz" -o /tmp/go.tgz
+            mkdir -p "/root/.cache/go-build/go-${GO_VER}"
+            tar -xzf /tmp/go.tgz --strip-components=1 -C "/root/.cache/go-build/go-${GO_VER}"
+            rm -f /tmp/go.tgz
+          fi
+          echo "/root/.cache/go-build/go-${GO_VER}/bin" >> "$GITHUB_PATH"
+      - name: Ensure Qt 6.12
+        run: |
+          if [ ! -d /root/.cache/qt/6.12.0/gcc_64 ]; then
+            packaging/install-qt.sh /root/.cache/qt
+          fi
+          echo "CMAKE_PREFIX_PATH=/root/.cache/qt/6.12.0/gcc_64" >> "$GITHUB_ENV"
+      - name: Build RPM
+        env:
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CMAKE_EXE_LINKER_FLAGS: -fuse-ld=mold
+        run: |
+          ver="0.0.0-dev.${GITHUB_SHA::7}"
+          packaging/build-rpm.sh "$ver"
+          ls -lh dist/rpmbuild/RPMS/*/*.rpm
+          ccache -s | head -n 12
+      - uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: lumeo-rpm
+          path: dist/rpmbuild/RPMS/*/*.rpm
+          retention-days: 7

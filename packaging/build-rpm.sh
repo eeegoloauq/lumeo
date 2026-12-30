@@ -26,5 +26,6 @@ cp "$tarball" "$topdir/SOURCES/"
 # A beta's dash becomes ~, which rpm sorts before the release itself.
 rpmbuild "${elsewhere[@]}" --define "_topdir $topdir" \
          --define "version ${version/-/\~}" --define "tarver $version" \
+         --define "_binary_payload w3T0.zstdio" \
          -bb "$topdir/SPECS/lumeo.spec"
 find "$topdir/RPMS" -name '*.rpm'
