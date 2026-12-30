@@ -8,8 +8,9 @@
 # The desktop job builds desktop/ once and runs every layer on it: units and
 # app tests offscreen, then the player tests on headless Weston with a real
 # libmpv (docs/decisions/testing.md). The sanitizers job runs the units and
-# app tests again under ASan, UBSan and LSan, and the windows job on Windows. release.yml calls this too and publishes only when it
-# passes.
+# app tests again under ASan, UBSan and LSan when C++/CMake/test-cpp files
+# change, and the windows job on Windows. release.yml calls this too and
+# publishes only when it passes.
 name: ci
 
 on:
@@ -20,6 +21,7 @@ on:
       - design/**
       - packaging/install-qt.sh
       - packaging/fetch-libmpv.sh
+      - packaging/fetch-winrt.sh
       - .github/workflows/ci.yml
   workflow_dispatch:
   workflow_call:
@@ -32,6 +34,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Gate the sanitizers job on C++/CMake/test-cpp changes so QML-only and
+  # design-only edits do not spend a full ASan/UBSan rebuild. Releases and
+  # manual runs always run sanitizers.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      cpp: ${{ steps.filter.outputs.cpp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.workflow == 'ci' && github.event_name == 'push'
+        with:
+          fetch-depth: 0
+      - id: filter
+        run: |
+          if [ "${{ github.workflow }}" != "ci" ] \
+             || [ "${{ github.event_name }}" != "push" ] \
+             || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            echo "cpp=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" \
+             | grep -Eq '^(desktop/(src/|CMakeLists\.txt|CMakePresets\.json|cmake/|tests/([^/]*\.(cpp|h)|CMakeLists\.txt|sanitizers/|app/main\.cpp|player/main\.cpp))|packaging/install-qt\.sh|\.github/workflows/ci\.yml)$'; then
+            echo "cpp=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cpp=false" >> "$GITHUB_OUTPUT"
+          fi
+
   desktop:
     # Named, not latest: the runner's libmpv is the oldest one the tests
     # cover, and moves only when we move it.
@@ -39,6 +70,10 @@ jobs:
     # A run takes about ten minutes; a hung test would otherwise hold the
     # runner for GitHub's default six hours.
     timeout-minutes: 40
+    env:
+      CCACHE_MAXSIZE: 500M
+      CCACHE_COMPRESS: "true"
+      CCACHE_COMPRESSLEVEL: "6"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # What building against Qt and running on a screen need from the
@@ -52,10 +87,15 @@ jobs:
             cmake ninja-build pkg-config ccache mold
             libgl-dev libegl-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0
             libmpv-dev weston ffmpeg dbus-daemon
-      # Not when release.yml calls this (it restores no cache, and says
-      # why): a called workflow carries the caller's name.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
+        with:
+          path: ~/.cache/lumeo/qt
+          key: qt-${{ hashFiles('packaging/install-qt.sh') }}
+      # When release.yml calls this, restore main's Qt cache read-only instead
+      # of downloading Qt cold or saving a dead tag-scoped cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow != 'ci'
         with:
           path: ~/.cache/lumeo/qt
           key: qt-${{ hashFiles('packaging/install-qt.sh') }}
@@ -65,17 +105,23 @@ jobs:
         if: github.workflow == 'ci'
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ github.sha }}
-          restore-keys: ccache-
+          key: ccache-dev-${{ github.sha }}
+          restore-keys: ccache-dev-
       - name: qt
         run: |
-          [ -d ~/.cache/lumeo/qt/6.12.0 ] || packaging/install-qt.sh
+          if [ ! -d ~/.cache/lumeo/qt/6.12.0 ]; then
+            packaging/install-qt.sh
+            rm -rf ~/.cache/lumeo/qt/aqt
+          fi
           echo "CMAKE_PREFIX_PATH=$HOME/.cache/lumeo/qt/6.12.0/gcc_64" >> "$GITHUB_ENV"
       - run: cmake --preset dev
         working-directory: desktop
-      - run: cmake --build --preset dev
+      - run: |
+          ccache -z
+          cmake --build --preset dev
+          ccache -s
         working-directory: desktop
-      - run: ctest --test-dir build/dev --output-on-failure
+      - run: ctest --preset dev
         working-directory: desktop
       - run: tool/player-test.sh
         working-directory: desktop
@@ -87,8 +133,14 @@ jobs:
   # desktop/tests/sanitizers/. A job of its own, so the desktop job's run
   # stays as long as it was.
   sanitizers:
+    needs: changes
+    if: needs.changes.outputs.cpp == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      CCACHE_MAXSIZE: 500M
+      CCACHE_COMPRESS: "true"
+      CCACHE_COMPRESSLEVEL: "6"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: build dependencies
@@ -104,6 +156,11 @@ jobs:
         with:
           path: ~/.cache/lumeo/qt
           key: qt-${{ hashFiles('packaging/install-qt.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow != 'ci'
+        with:
+          path: ~/.cache/lumeo/qt
+          key: qt-${{ hashFiles('packaging/install-qt.sh') }}
       # Objects of their own: a sanitized object is not the dev build's.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: github.workflow == 'ci'
@@ -113,13 +170,19 @@ jobs:
           restore-keys: ccache-sanitize-
       - name: qt
         run: |
-          [ -d ~/.cache/lumeo/qt/6.12.0 ] || packaging/install-qt.sh
+          if [ ! -d ~/.cache/lumeo/qt/6.12.0 ]; then
+            packaging/install-qt.sh
+            rm -rf ~/.cache/lumeo/qt/aqt
+          fi
           echo "CMAKE_PREFIX_PATH=$HOME/.cache/lumeo/qt/6.12.0/gcc_64" >> "$GITHUB_ENV"
       - run: cmake --preset sanitize
         working-directory: desktop
-      - run: cmake --build --preset sanitize
+      - run: |
+          ccache -z
+          cmake --build --preset sanitize
+          ccache -s
         working-directory: desktop
-      - run: ctest --test-dir build/sanitize --output-on-failure
+      - run: ctest --preset sanitize
         working-directory: desktop
 
   # The units and app tests on Windows, where the Q_OS_WIN branches are
@@ -132,26 +195,88 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      CCACHE_MAXSIZE: 500M
+      CCACHE_COMPRESS: "true"
+      CCACHE_COMPRESSLEVEL: "6"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow == 'ci'
+        with:
+          path: ~/.cache/lumeo/qt
+          key: qt-windows-${{ hashFiles('packaging/install-qt.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow != 'ci'
+        with:
+          path: ~/.cache/lumeo/qt
+          key: qt-windows-${{ hashFiles('packaging/install-qt.sh') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow == 'ci'
+        with:
+          path: dist/mpv
+          key: libmpv-windows-${{ hashFiles('packaging/fetch-libmpv.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow != 'ci'
+        with:
+          path: dist/mpv
+          key: libmpv-windows-${{ hashFiles('packaging/fetch-libmpv.sh') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow == 'ci'
+        with:
+          path: dist/winrt
+          key: winrt-windows-${{ hashFiles('packaging/fetch-winrt.sh') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow != 'ci'
+        with:
+          path: dist/winrt
+          key: winrt-windows-${{ hashFiles('packaging/fetch-winrt.sh') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: github.workflow == 'ci'
+        with:
+          path: ~/.cache/ccache
+          key: ccache-windows-${{ github.sha }}
+          restore-keys: ccache-windows-
+      - name: ccache
+        if: github.workflow == 'ci'
+        run: |
+          choco install ccache -y --no-progress
+          echo "CCACHE_DIR=$(cygpath -w "$HOME/.cache/ccache")" >> "$GITHUB_ENV"
       - name: qt
         run: |
-          dir=$(cygpath -u "$RUNNER_TEMP")/qt
-          qt=$(packaging/install-qt.sh "$dir")
+          dir="$HOME/.cache/lumeo/qt"
+          qt="$dir/6.12.0/mingw_64"
+          if [ ! -d "$qt" ]; then
+            qt=$(packaging/install-qt.sh "$dir")
+            rm -rf "$dir/aqt"
+          fi
           for path in "$qt/bin" "$dir/Tools/mingw1310_64/bin" "$dir/Tools/Ninja"; do
             cygpath -w "$path"
           done >> "$GITHUB_PATH"
           echo "CMAKE_PREFIX_PATH=$(cygpath -m "$qt")" >> "$GITHUB_ENV"
       - name: libmpv
         run: |
-          packaging/fetch-libmpv.sh dist/mpv
+          [ -f dist/mpv/libmpv-2.dll ] || packaging/fetch-libmpv.sh dist/mpv
           cygpath -w "$PWD/dist/mpv" >> "$GITHUB_PATH"
-      - run: packaging/fetch-winrt.sh
-      - run: cmake -S desktop -B desktop/build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DMPV_DIR="$PWD/dist/mpv"
-      - run: cmake --build desktop/build/ci
+      - name: winrt
+        run: |
+          [ -f dist/winrt/windows.media.h ] || packaging/fetch-winrt.sh
+      - name: configure
+        run: |
+          launcher=()
+          if command -v ccache >/dev/null 2>&1; then
+            launcher=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S desktop -B desktop/build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DMPV_DIR="$PWD/dist/mpv" "${launcher[@]}"
+      - name: build
+        run: |
+          if command -v ccache >/dev/null 2>&1; then ccache -z; fi
+          cmake --build desktop/build/ci
+          if command -v ccache >/dev/null 2>&1; then ccache -s; fi
       - run: |
           set -o pipefail
-          ctest --test-dir desktop/build/ci --output-on-failure --output-junit test-results.xml 2>&1 | tee windows-test-output.log
+          ctest --test-dir desktop/build/ci --output-on-failure --parallel --output-junit test-results.xml 2>&1 | tee windows-test-output.log
       # Package the already-built Release client with core as a downloadable installer on CI runs
       # (skipped when release.yml calls this workflow) so Windows builds can be tested without tags.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
