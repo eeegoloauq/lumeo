@@ -39,7 +39,7 @@ Item {
             tryVerify(() => menu().opened && menu().ready, 5000, "the menu open on its title")
             const found = findChild(menu().contentItem, name)
             tryVerify(() => found.visible && found.enabled && found.height > 0, 5000, name)
-            waitForRendering(menu().contentItem)
+            waitForPolish(window.Window.window)
             return found
         }
 
@@ -59,7 +59,7 @@ Item {
             asked = fakeCore.requests.length
             shell = createTemporaryObject(shellComponent, window)
             tryVerify(() => findChild(shell, "play") !== null, 5000, "the hero")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
         }
 
         function cleanup() {
@@ -73,7 +73,7 @@ Item {
         function continuing() {
             const strip = findChild(findChild(shell, "shelf-/continue/"), "strip")
             tryVerify(() => strip.itemAtIndex(0) !== null, 5000, "Continue watching")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
             return strip.itemAtIndex(0)
         }
 
@@ -150,7 +150,7 @@ Item {
         function test_aPosterMarkedWatchedShowsTheEye() {
             const strip = findChild(findChild(shell, "shelf-movie/top/"), "strip")
             tryVerify(() => !!strip.itemAtIndex(0), 5000, "the films")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
             const poster = () => strip.itemAtIndex(0)
             const film = poster().item
             fakeCore.answer("GET", "/api/v1/items/" + film.id, 200, film)
@@ -177,7 +177,7 @@ Item {
             const view = findChild(shell, "titleView")
             view.contentY = Math.max(0, view.contentHeight - view.height)
             verify(waitForPolish(view))
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
             const card = strip.itemAtIndex(1)
             // Escape closes the menu and leaves the page where it is.
             mouseClick(card, card.width / 2, 40, Qt.RightButton)

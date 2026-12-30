@@ -39,7 +39,7 @@ Item {
             mouseClick(findChild(shell, "tab-settings"))
             page = findChild(shell, "settings")
             tryVerify(() => findChild(page, "seekStep")?.visible === true, 5000, "the preferences")
-            waitForRendering(page)
+            waitForPolish(window.Window.window)
             asked = fakeCore.requests.length
         }
 
@@ -164,7 +164,7 @@ Item {
             const view = findChild(page, "view")
             view.contentY = Math.min(list.mapToItem(view.contentItem, 0, 0).y - 200,
                                      view.contentHeight - view.height)
-            waitForRendering(page)
+            waitForPolish(window.Window.window)
             return list
         }
 
@@ -216,7 +216,7 @@ Item {
             const reset = findChild(page, "reset")
             const view = findChild(page, "view")
             tryVerify(() => reset.mapToItem(view, 0, 0).y + reset.height <= view.height, 3000, "in view")
-            waitForRendering(page)
+            waitForPolish(window.Window.window)
             mouseClick(reset)
             const confirm = findChild(findChild(page, "confirmReset").footer, "confirm")
             tryVerify(() => confirm?.visible === true, 2000, "the question")

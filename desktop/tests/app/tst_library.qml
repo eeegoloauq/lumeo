@@ -89,7 +89,7 @@ Item {
             tryVerify(() => menu.opened && menu.ready, 5000, "the menu open on its title")
             const found = findChild(menu.contentItem, name)
             tryVerify(() => found.visible && found.enabled && found.height > 0, 5000, name)
-            waitForRendering(menu.contentItem)
+            waitForPolish(window.Window.window)
             return found
         }
 
@@ -344,7 +344,7 @@ Item {
                 const card = findChild(shell, "comingUp-" + show.id)
                 return !!card && card.height > 0 && grid.contentY === grid.originY
             }, 5000, "Coming up")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
             fakeCore.answer("GET", "/api/v1/progress/" + show.id, 200, {
                 entries: [{ season: 1, episode: 1, watched: true, updatedAt: at(1) }],
                 next: { season: 1, episode: 2 },

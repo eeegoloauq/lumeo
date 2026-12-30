@@ -48,7 +48,7 @@ Item {
                 return last === list.count - 1 || item.y + item.height >= list.contentY + list.height + list.cacheBuffer
             }, 5000, "the shelves within reach")
             // Laid out, so the pointer lands where the items are drawn.
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
         }
 
         // A row that took the wheel stopped the page wherever the pointer

@@ -68,7 +68,7 @@ Item {
             compare(best().item.id, living.id)
             const series = findChild(shell, "result-" + gallery.id)
             verify(series !== null, "the other kind among them")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
 
             mouseClick(series)
             compare(shell.page, "title")
@@ -119,7 +119,7 @@ Item {
             keyClick(Qt.Key_Escape)
             keySequence("Ctrl+F")
             tryVerify(() => findChild(shell, "recent-night")?.visible === true, 2000, "the searches from before")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
             mouseClick(findChild(shell, "recent-night"))
             compare(field().text, "night")
             tryVerify(() => best()?.visible === true, 5000, "its titles")
@@ -142,7 +142,7 @@ Item {
                 movie: { items: [living] },
                 series: { items: [] },
             })
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
             mouseClick(findChild(trouble, "action"))
             tryVerify(() => best()?.visible === true, 5000, "asked again")
         }

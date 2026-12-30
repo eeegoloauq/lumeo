@@ -67,7 +67,7 @@ Item {
             mouseClick(more)
             const menu = findChild(shell, "titleMenu")
             tryVerify(() => menu.opened && menu.ready, 5000, "the title's menu open")
-            waitForRendering(menu.contentItem)
+            waitForPolish(window.Window.window)
             return menu
         }
 
@@ -108,7 +108,7 @@ Item {
             watched.clear()
             watched.target = shell
             tryVerify(() => findChild(shell, "play") !== null, 5000, "the hero")
-            waitForRendering(shell)
+            waitForPolish(window.Window.window)
         }
 
         // Play in the banner opened the title without starting it, and later
@@ -200,7 +200,7 @@ Item {
             verify(box.y >= 0 && box.y + box.height <= window.height,
                    "season menu inside window: " + JSON.stringify(box))
             const option = findChild(menu.contentItem, "season-2")
-            waitForRendering(menu.contentItem)
+            waitForPolish(window.Window.window)
             mouseClick(option)
             const strip = findChild(shell, "episodes")
             tryCompare(strip, "count", 1)

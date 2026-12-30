@@ -10,7 +10,7 @@ Go core (`core/`, SQLite, `127.0.0.1:7666`) + Qt Quick client (`desktop/`, embed
 ## Checks & CI
 
 - Core gate (`CONTRIBUTING.md`) before merging core changes.
-- Client: `ctest` every time (5x on one CPU for app/QML/async changes); `desktop/tool/player-test.sh` (headless Weston) when touching player, `Main.qml`, or `tests/player/`. Kill Weston by pid (`pkill -f weston` kills your shell).
+- Client: `ctest --preset dev` on client changes (use `--repeat until-fail` only when debugging a flaky test); `desktop/tool/player-test.sh` (headless Weston) when touching player, `Main.qml`, or `tests/player/`. Kill Weston by pid (`pkill -f weston` kills your shell).
 - libmpv: Ubuntu 0.37 / Fedora 0.41. `desktop/tool/build-mpv.sh` puts 0.41.0 in `~/.cache/lumeo` (`player-test.sh` prefers it); CI tests 0.37.
 - Test layers: QtTest units (`desktop/tests/*_test.cpp`), fake-core app (`desktop/tests/app/`), real libmpv (`desktop/tests/player/`). Lowest layer once; shorten timer properties instead of waiting them out.
 - Sanitize preset (ASan/UBSan/LSan) for ownership/lifetime changes (~3 GiB build — check disk first).
