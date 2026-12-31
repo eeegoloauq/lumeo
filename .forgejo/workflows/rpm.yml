@@ -50,7 +50,7 @@ jobs:
           packaging/build-rpm.sh "$ver"
           ls -lh dist/rpmbuild/RPMS/*/*.rpm
           ccache -s | head -n 12
-      - uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+      - uses: https://data.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:
           name: lumeo-rpm
           path: dist/rpmbuild/RPMS/*/*.rpm
